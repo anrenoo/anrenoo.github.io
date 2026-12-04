@@ -143,14 +143,14 @@
         <button data-days="day">日</button><button data-days="week" class="active">周</button>
         <button data-days="month" title="选择自然月">月</button></div></div>
       <div class="ctrl" id="weekRange" hidden><span class="lab">选择周</span><div class="date-picker">
-        <input type="week" id="weekSelect" aria-label="选择周"><button id="applyWeek">应用</button></div>
+        <input type="week" id="weekSelect" aria-label="选择周"></div>
         <span class="date-error" id="weekError" role="status"></span></div>
       <div class="ctrl" id="monthRange" hidden><span class="lab">选择月份</span><div class="date-picker">
-        <input type="month" id="monthSelect" aria-label="选择月份"><button id="applyMonth">应用</button></div>
+        <input type="month" id="monthSelect" aria-label="选择月份"></div>
         <span class="date-error" id="monthError" role="status"></span></div>
       <div class="ctrl" id="dayRange" hidden><span class="lab">选择日期</span><div class="date-picker">
         <input type="date" id="dayStart" aria-label="选择日期"><span class="lab">至</span>
-        <input type="date" id="dayEnd" aria-label="结束日期（自动同步）"><button id="applyDay">应用</button></div>
+        <input type="date" id="dayEnd" aria-label="结束日期"></div>
         <span class="date-error" id="dayError" role="status"></span></div>
     </div>
   </header>
@@ -933,9 +933,6 @@ controlsBox.addEventListener('mouseleave',()=>{
   cancelHoverHide();
   if(!controlsBox.contains(document.activeElement))hideAllPickers();
 });
-document.getElementById('applyWeek').addEventListener('click',applyWeek);
-document.getElementById('applyDay').addEventListener('click',applyDay);
-document.getElementById('applyMonth').addEventListener('click',applyMonth);
 weekInput.addEventListener('change',applyWeek);
 monthInput.addEventListener('change',applyMonth);
 weekInput.addEventListener('keydown',e=>{if(e.key==='Enter')applyWeek();});
