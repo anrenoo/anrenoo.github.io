@@ -164,8 +164,17 @@
       <div class="ctrl"><span class="lab">时间范围</span><div class="ranges" id="ranges">
         <button data-days="day">日</button><button data-days="week" class="active">周</button>
         <button data-days="month" title="选择自然月">月</button></div></div>
-      <div class="ctrl picker-pop" id="weekRange" hidden><div class="pop-label">选择周</div><div class="date-picker">
-        <input type="week" id="weekSelect" aria-label="选择周"></div>
+      <div class="ctrl picker-pop" id="weekRange" hidden><div class="pop-label">选择周</div>
+        <div class="pop-nav-row">
+          <button type="button" class="pop-nav" data-nav="-2" aria-label="上一年">«</button>
+          <button type="button" class="pop-nav" data-nav="-1" aria-label="上一月">‹</button>
+          <span class="pop-title" id="weekYearMonth"></span>
+          <button type="button" class="pop-nav" data-nav="1" aria-label="下一月">›</button>
+          <button type="button" class="pop-nav" data-nav="2" aria-label="下一年">»</button>
+        </div>
+        <div class="weekday-row"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+        <div class="day-grid" id="weekGrid"></div>
+        <input type="hidden" id="weekSelect">
         <span class="date-error" id="weekError" role="status"></span></div>
       <div class="ctrl picker-pop" id="monthRange" hidden><div class="pop-label">选择月份</div>
         <div class="pop-nav-row">
@@ -275,8 +284,17 @@
         <div class="ctrl"><span class="lab">时间范围</span><div class="ranges" id="productRanges">
           <button data-days="day">日</button><button data-days="week" class="active">周</button>
           <button data-days="month" title="选择自然月">月</button></div></div>
-        <div class="ctrl picker-pop" id="productWeekRange" hidden><div class="pop-label">选择周</div><div class="date-picker">
-          <input type="week" id="productWeekSelect" aria-label="单品选择周"></div>
+        <div class="ctrl picker-pop" id="productWeekRange" hidden><div class="pop-label">选择周</div>
+          <div class="pop-nav-row">
+            <button type="button" class="pop-nav" data-nav="-2" aria-label="上一年">«</button>
+            <button type="button" class="pop-nav" data-nav="-1" aria-label="上一月">‹</button>
+            <span class="pop-title" id="productWeekYearMonth"></span>
+            <button type="button" class="pop-nav" data-nav="1" aria-label="下一月">›</button>
+            <button type="button" class="pop-nav" data-nav="2" aria-label="下一年">»</button>
+          </div>
+          <div class="weekday-row"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          <div class="day-grid" id="productWeekGrid"></div>
+          <input type="hidden" id="productWeekSelect">
           <span class="date-error" id="productWeekError" role="status"></span></div>
         <div class="ctrl picker-pop" id="productMonthRange" hidden><div class="pop-label">选择月份</div>
           <div class="pop-nav-row">
@@ -687,7 +705,11 @@ function pInitWeekPicker(){
   if (!pWeekPicked) { pWeekPicked = isoWeekOf(pdMax); pSetWeek(pWeekPicked); }
   pWeekInput.value = pWeekPicked;
 }
-function pShowWeekPicker(){ pHideAllPickers(); pInitWeekPicker(); pWeekRange.hidden = false; }
+function pShowWeekPicker(){
+  pHideAllPickers();pInitWeekPicker();
+  document.getElementById('productWeekGrid').dataset.view=pWeekStart.slice(0,7);
+  renderWeekGrid('product');pWeekRange.hidden=false;
+}
 function pInitMonthPicker(){
   if (!pSelectedMonth) pSelectedMonth = pdMax.slice(0, 7);
   pMonthInput.value = pSelectedMonth;
@@ -988,7 +1010,9 @@ function initWeekPicker(){
   weekInput.value=weekPicked;
 }
 function showWeekPicker(){
-  hideAllPickers();initWeekPicker();weekRange.hidden=false;
+  hideAllPickers();initWeekPicker();
+  document.getElementById('weekGrid').dataset.view=weekStart.slice(0,7);
+  renderWeekGrid('shop');weekRange.hidden=false;
 }
 function applyWeek(){
   const w=weekInput.value;
@@ -1007,6 +1031,63 @@ function renderAll(){
   renderKPI(rows);renderIO(rows);renderIn(rows);renderOut(rows);renderFinTable(rows);
   renderMain(ps);renderROI(ps);renderFinChart(ps);renderDaily(ps);
   Object.values(C).forEach(c=>c.resize());
+}
+function renderWeekGrid(scope){
+  const isP=scope==='product';
+  const input=isP?pWeekInput:weekInput;
+  const grid=document.getElementById(isP?'productWeekGrid':'weekGrid');
+  const title=document.getElementById(isP?'productWeekYearMonth':'weekYearMonth');
+  const min=(isP?pdMin:minDate)||'',max=(isP?pdMax:maxDate)||'';
+  const w=input.value;
+  const selStart=w?mondayOfISO(w):'';
+  const selEnd=selStart?addDays(selStart,6):'';
+  const focusDate=selStart||max;
+  if(!grid.dataset.view)grid.dataset.view=(focusDate||max).slice(0,7);
+  const minYM=min.slice(0,7),maxYM=max.slice(0,7);
+  if(minYM&&grid.dataset.view<minYM)grid.dataset.view=minYM;
+  if(maxYM&&grid.dataset.view>maxYM)grid.dataset.view=maxYM;
+  let [y,m]=grid.dataset.view.split('-').map(Number);
+  title.textContent=y+'年 '+String(m).padStart(2,'0')+'月';
+  const first=ymdPad(y,m)+'-01';
+  const dow=(new Date(y,m-1,1).getDay()+6)%7;
+  const start=addDays(first,-dow);
+  let html='';
+  for(let i=0;i<42;i++){
+    const d=addDays(start,i);
+    if(!d)continue;
+    const inMonth=d.slice(0,7)===ymdPad(y,m);
+    const disabled=(min&&d<min)||(max&&d>max);
+    const inWeek=selStart&&selEnd&&d>=selStart&&d<=selEnd;
+    let cls='';
+    if(!inMonth)cls+=' muted';
+    if(inWeek)cls+=' selected';
+    html+='<button type="button" data-date="'+d+'" class="'+cls.trim()+'"'+(disabled?' disabled':'')+'>'+Number(d.slice(8))+'</button>';
+  }
+  grid.innerHTML=html;
+}
+function bindWeekGrid(scope){
+  const isP=scope==='product';
+  const input=isP?pWeekInput:weekInput;
+  const grid=document.getElementById(isP?'productWeekGrid':'weekGrid');
+  const box=document.getElementById(isP?'productWeekRange':'weekRange');
+  grid.addEventListener('click',e=>{
+    const btn=e.target.closest('button[data-date]');
+    if(!btn||btn.disabled)return;
+    input.value=isoWeekOf(btn.dataset.date);
+    if(isP)pApplyWeek();else applyWeek();
+    renderWeekGrid(scope);
+  });
+  box.querySelectorAll('.pop-nav').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const step=Number(btn.dataset.nav);
+      const [y,m]=grid.dataset.view.split('-').map(Number);
+      let ny=y,nm=m;
+      if(step===2||step===-2)ny=y+step;
+      else{nm=m+step;if(nm<1){nm=12;ny--;}if(nm>12){nm=1;ny++;}}
+      grid.dataset.view=ymdPad(ny,nm);
+      renderWeekGrid(scope);
+    });
+  });
 }
 function ymdPad(y,m){return String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0');}
 function renderDayGrid(scope){
@@ -1183,7 +1264,7 @@ dayStartInput.addEventListener('keydown',e=>{if(e.key==='Enter')applyDay();});
 dayEndInput.addEventListener('keydown',e=>{if(e.key==='Enter')applyDay();});
 monthInput.addEventListener('keydown',e=>{if(e.key==='Enter')applyMonth();});
 window.addEventListener('resize',()=>Object.values(C).forEach(c=>c.resize()));
-bindDayGrid('shop');bindDayGrid('product');bindMonthGrid('shop');bindMonthGrid('product');
+bindDayGrid('shop');bindDayGrid('product');bindWeekGrid('shop');bindWeekGrid('product');bindMonthGrid('shop');bindMonthGrid('product');
 if(maxDate){initWeekPicker();}
 renderAll();
 initProduct();
