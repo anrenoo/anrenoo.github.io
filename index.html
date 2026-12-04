@@ -32,7 +32,7 @@
   h1{font-size:29px;font-weight:700;letter-spacing:1px;color:#1F2329;display:flex;align-items:center;gap:10px}
   h1::before{content:"";width:5px;height:26px;border-radius:3px;background:linear-gradient(180deg,#FE2C55,#FF8C1A);flex:none}
   .meta{color:var(--sub);font-size:15px;margin-top:7px}.meta b{color:var(--rose);font-weight:600}
-  .controls{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+  .controls{display:flex;flex-direction:column;gap:8px;align-items:flex-end;width:520px}
   .ctrl{display:flex;align-items:center;gap:8px}
   .ctrl .lab{font-size:14px;color:var(--sub)}
   .ranges{display:flex;gap:3px;background:#F2F3F5;border:1px solid var(--line);padding:4px;border-radius:8px}
@@ -810,12 +810,17 @@ const dayRange=document.getElementById('dayRange'),dayError=document.getElementB
 dayStartInput.min=minDate;dayStartInput.max=maxDate;
 dayEndInput.min=minDate;dayEndInput.max=maxDate;
 dayStartInput.addEventListener('change',()=>{dayEndInput.value=dayStartInput.value;});
-function showDay(){
-  monthRange.hidden=true;monthError.textContent='';
+function hideAllPickers(){
+  dayRange.hidden=true;dayError.textContent='';
   weekRange.hidden=true;weekError.textContent='';
-  dayRange.hidden=false;dayError.textContent='';
+  monthRange.hidden=true;monthError.textContent='';
+}
+function initDayPicker(){
   if(!dayPicked)dayPicked=maxDate;
   dayStartInput.value=dayPicked;dayEndInput.value=dayPicked;
+}
+function showDayPicker(){
+  hideAllPickers();initDayPicker();dayRange.hidden=false;
 }
 function applyDay(){
   const d=dayStartInput.value;
@@ -823,12 +828,12 @@ function applyDay(){
   if(d<minDate||d>maxDate){dayError.textContent='可选范围：'+minDate+' 至 '+maxDate;return;}
   dayPicked=d;dayEndInput.value=d;dayError.textContent='';renderAll();
 }
-function showMonth(){
-  weekRange.hidden=true;weekError.textContent='';
-  dayRange.hidden=true;dayError.textContent='';
-  monthRange.hidden=false;monthError.textContent='';
+function initMonthPicker(){
   if(!selectedMonth)selectedMonth=maxDate.slice(0,7);
   monthInput.value=selectedMonth;
+}
+function showMonthPicker(){
+  hideAllPickers();initMonthPicker();monthRange.hidden=false;
 }
 // 「周」视图：按 ISO 周选择，查该周周一至周日
 let weekPicked='',weekStart='',weekEnd='';
@@ -837,13 +842,12 @@ if(minDate&&maxDate){weekInput.min=isoWeekOf(minDate);weekInput.max=isoWeekOf(ma
 function setWeek(w){
   weekPicked=w;weekStart=mondayOfISO(w);weekEnd=addDays(weekStart,6);
 }
-function showWeek(){
-  // 周为默认视图：所有选择器隐藏，不点日/月就不显示
-  dayRange.hidden=true;dayError.textContent='';
-  monthRange.hidden=true;monthError.textContent='';
-  weekRange.hidden=true;weekError.textContent='';
+function initWeekPicker(){
   if(!weekPicked){weekPicked=isoWeekOf(maxDate);setWeek(weekPicked);}
   weekInput.value=weekPicked;
+}
+function showWeekPicker(){
+  hideAllPickers();initWeekPicker();weekRange.hidden=false;
 }
 function applyWeek(){
   const w=weekInput.value;
@@ -863,13 +867,42 @@ function renderAll(){
   renderMain(ps);renderROI(ps);renderFinChart(ps);renderDaily(ps);
   Object.values(C).forEach(c=>c.resize());
 }
-document.getElementById('ranges').addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;
+const rangesBox=document.getElementById('ranges');
+const controlsBox=document.querySelector('.controls');
+let hoverTimer=null;
+function cancelHoverHide(){if(hoverTimer){clearTimeout(hoverTimer);hoverTimer=null;}}
+function scheduleHoverHide(range){
+  cancelHoverHide();
+  hoverTimer=setTimeout(()=>{
+    const btn=rangesBox.querySelector('button[data-days="'+range+'"]');
+    const picker=document.getElementById(range+'Range');
+    if((!btn||!btn.matches(':hover'))&&(!picker||!picker.matches(':hover')))hideAllPickers();
+    hoverTimer=null;
+  },220);
+}
+function showRangePicker(range){
+  cancelHoverHide();
+  if(range==='day')showDayPicker();
+  else if(range==='week')showWeekPicker();
+  else if(range==='month')showMonthPicker();
+}
+rangesBox.addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;
   document.querySelectorAll('#ranges button').forEach(b=>b.classList.remove('active'));e.target.classList.add('active');
   const v=e.target.dataset.days;
-  if(v==='day'){curDays='day';showDay();}
-  else if(v==='week'){curDays='week';showWeek();}
-  else if(v==='month'){curDays='month';showMonth();}
+  if(v==='day')curDays='day';
+  else if(v==='week')curDays='week';
+  else if(v==='month')curDays='month';
   renderAll();});
+document.querySelectorAll('#ranges button[data-days]').forEach(btn=>{
+  btn.addEventListener('mouseenter',()=>showRangePicker(btn.dataset.days));
+  btn.addEventListener('mouseleave',()=>scheduleHoverHide(btn.dataset.days));
+});
+['day','week','month'].forEach(range=>{
+  const picker=document.getElementById(range+'Range');
+  picker.addEventListener('mouseenter',cancelHoverHide);
+  picker.addEventListener('mouseleave',()=>scheduleHoverHide(range));
+});
+controlsBox.addEventListener('mouseleave',()=>{cancelHoverHide();hideAllPickers();});
 document.getElementById('applyWeek').addEventListener('click',applyWeek);
 document.getElementById('applyDay').addEventListener('click',applyDay);
 document.getElementById('applyMonth').addEventListener('click',applyMonth);
@@ -877,7 +910,7 @@ weekInput.addEventListener('keydown',e=>{if(e.key==='Enter')applyWeek();});
 dayStartInput.addEventListener('keydown',e=>{if(e.key==='Enter')applyDay();});
 monthInput.addEventListener('keydown',e=>{if(e.key==='Enter')applyMonth();});
 window.addEventListener('resize',()=>Object.values(C).forEach(c=>c.resize()));
-if(maxDate){showWeek();}
+if(maxDate){initWeekPicker();}
 renderAll();
 initProduct();
 initTarget();
