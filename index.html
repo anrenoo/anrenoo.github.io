@@ -60,6 +60,15 @@
   .month-grid button:hover:not(:disabled){border-color:var(--rose);color:var(--rose)}
   .month-grid button.active{background:#165DFF;border-color:#165DFF;color:#FFFFFF;font-weight:700}
   .month-grid button:disabled{opacity:.35;cursor:not-allowed}
+  .weekday-row{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:4px 0}
+  .weekday-row span{text-align:center;font-size:12px;color:var(--sub)}
+  .day-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .day-grid button{border:0;border-radius:8px;background:var(--card2);color:var(--ink);padding:8px 0;font-size:13px;cursor:pointer}
+  .day-grid button:hover:not(:disabled){background:rgba(254,44,85,.10)}
+  .day-grid button.muted{background:transparent;color:var(--dim)}
+  .day-grid button.range{background:rgba(22,93,255,.14)}
+  .day-grid button.selected{background:#165DFF;color:#FFFFFF;font-weight:700}
+  .day-grid button:disabled{opacity:.35;cursor:not-allowed}
   .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
   .kpi{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px 20px;box-shadow:var(--shadow)}
   .kpi::before{content:"";position:absolute;left:19px;top:0;width:28px;height:2px;background:var(--rose);opacity:.9}
@@ -169,9 +178,17 @@
         <div class="month-grid" id="monthGrid"></div>
         <input type="hidden" id="monthSelect">
         <span class="date-error" id="monthError" role="status"></span></div>
-      <div class="ctrl picker-pop" id="dayRange" hidden><div class="pop-label">选择日期</div><div class="date-picker">
-        <input type="date" id="dayStart" aria-label="选择日期"><span class="lab">至</span>
-        <input type="date" id="dayEnd" aria-label="结束日期"></div>
+      <div class="ctrl picker-pop" id="dayRange" hidden><div class="pop-label">选择日期</div>
+        <div class="pop-nav-row">
+          <button type="button" class="pop-nav" data-nav="-2" aria-label="上一年">«</button>
+          <button type="button" class="pop-nav" data-nav="-1" aria-label="上一月">‹</button>
+          <span class="pop-title" id="dayYearMonth"></span>
+          <button type="button" class="pop-nav" data-nav="1" aria-label="下一月">›</button>
+          <button type="button" class="pop-nav" data-nav="2" aria-label="下一年">»</button>
+        </div>
+        <div class="weekday-row"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+        <div class="day-grid" id="dayGrid"></div>
+        <input type="hidden" id="dayStart"><input type="hidden" id="dayEnd">
         <span class="date-error" id="dayError" role="status"></span></div>
     </div>
   </header>
@@ -272,9 +289,17 @@
           <div class="month-grid" id="productMonthGrid"></div>
           <input type="hidden" id="productMonthSelect">
           <span class="date-error" id="productMonthError" role="status"></span></div>
-        <div class="ctrl picker-pop" id="productDayRange" hidden><div class="pop-label">选择日期</div><div class="date-picker">
-          <input type="date" id="productDayStart" aria-label="单品开始日期"><span class="lab">至</span>
-          <input type="date" id="productDayEnd" aria-label="单品结束日期"></div>
+        <div class="ctrl picker-pop" id="productDayRange" hidden><div class="pop-label">选择日期</div>
+          <div class="pop-nav-row">
+            <button type="button" class="pop-nav" data-nav="-2" aria-label="上一年">«</button>
+            <button type="button" class="pop-nav" data-nav="-1" aria-label="上一月">‹</button>
+            <span class="pop-title" id="productDayYearMonth"></span>
+            <button type="button" class="pop-nav" data-nav="1" aria-label="下一月">›</button>
+            <button type="button" class="pop-nav" data-nav="2" aria-label="下一年">»</button>
+          </div>
+          <div class="weekday-row"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          <div class="day-grid" id="productDayGrid"></div>
+          <input type="hidden" id="productDayStart"><input type="hidden" id="productDayEnd">
           <span class="date-error" id="productDayError" role="status"></span></div>
       </div>
       <div class="mini-grid" id="productKpis"></div>
@@ -652,7 +677,11 @@ function pInitDayPicker(){
   if (!pEnd) pEnd = pStart;
   pDayStart.value = pStart; pDayEnd.value = pEnd; pSyncDayEndMin();
 }
-function pShowDayPicker(){ pHideAllPickers(); pInitDayPicker(); pDayRange.hidden = false; }
+function pShowDayPicker(){
+  pHideAllPickers();pInitDayPicker();dayPickStage.product='start';
+  document.getElementById('productDayGrid').dataset.view=pDayStart.value.slice(0,7);
+  renderDayGrid('product');pDayRange.hidden=false;
+}
 function pSetWeek(w){ pWeekPicked = w; pWeekStart = mondayOfISO(w); pWeekEnd = addDays(pWeekStart, 6); }
 function pInitWeekPicker(){
   if (!pWeekPicked) { pWeekPicked = isoWeekOf(pdMax); pSetWeek(pWeekPicked); }
@@ -871,6 +900,7 @@ function initTarget(){
 
 let curDays='week',curGrain='D',selectedMonth='';
 function setActiveRange(v){document.querySelectorAll('#ranges button').forEach(b=>b.classList.toggle('active',b.dataset.days===v));}
+const dayPickStage={shop:'start',product:'start'};
 const monthInput=document.getElementById('monthSelect'),monthRange=document.getElementById('monthRange'),monthError=document.getElementById('monthError');
 const minDate=RAW.length?RAW[0].date:'',maxDate=RAW.length?RAW[RAW.length-1].date:'';
 monthInput.min=minDate.slice(0,7);monthInput.max=maxDate.slice(0,7);
@@ -928,7 +958,9 @@ function initDayPicker(){
   syncDayEndMin();
 }
 function showDayPicker(){
-  hideAllPickers();initDayPicker();dayRange.hidden=false;
+  hideAllPickers();initDayPicker();dayPickStage.shop='start';
+  document.getElementById('dayGrid').dataset.view=dayStartInput.value.slice(0,7);
+  renderDayGrid('shop');dayRange.hidden=false;
 }
 function applyDay(){
   const s=dayStartInput.value,e=dayEndInput.value||s;
@@ -975,6 +1007,68 @@ function renderAll(){
   renderKPI(rows);renderIO(rows);renderIn(rows);renderOut(rows);renderFinTable(rows);
   renderMain(ps);renderROI(ps);renderFinChart(ps);renderDaily(ps);
   Object.values(C).forEach(c=>c.resize());
+}
+function ymdPad(y,m){return String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0');}
+function renderDayGrid(scope){
+  const isP=scope==='product';
+  const sInput=isP?pDayStart:dayStartInput,eInput=isP?pDayEnd:dayEndInput;
+  const grid=document.getElementById(isP?'productDayGrid':'dayGrid');
+  const title=document.getElementById(isP?'productDayYearMonth':'dayYearMonth');
+  const min=(isP?pdMin:minDate)||'',max=(isP?pdMax:maxDate)||'';
+  const cur=sInput.value||max;
+  if(!grid.dataset.view)grid.dataset.view=(cur||max).slice(0,7);
+  const minYM=min.slice(0,7),maxYM=max.slice(0,7);
+  if(minYM&&grid.dataset.view<minYM)grid.dataset.view=minYM;
+  if(maxYM&&grid.dataset.view>maxYM)grid.dataset.view=maxYM;
+  let [y,m]=grid.dataset.view.split('-').map(Number);
+  title.textContent=y+'年 '+String(m).padStart(2,'0')+'月';
+  const first=ymdPad(y,m)+'-01';
+  const dow=(new Date(y,m-1,1).getDay()+6)%7;
+  const start=addDays(first,-dow);
+  let html='';
+  for(let i=0;i<42;i++){
+    const d=addDays(start,i);
+    if(!d)continue;
+    const inMonth=d.slice(0,7)===ymdPad(y,m);
+    const disabled=(min&&d<min)||(max&&d>max);
+    const isStart=d===sInput.value,isEnd=d===eInput.value;
+    const inRange=sInput.value&&eInput.value&&d>=sInput.value&&d<=eInput.value;
+    let cls='';
+    if(!inMonth)cls+=' muted';
+    if(inRange&&!isStart&&!isEnd)cls+=' range';
+    if(isStart||isEnd)cls+=' selected';
+    html+='<button type="button" data-date="'+d+'" class="'+cls.trim()+'"'+(disabled?' disabled':'')+'>'+Number(d.slice(8))+'</button>';
+  }
+  grid.innerHTML=html;
+}
+function bindDayGrid(scope){
+  const isP=scope==='product';
+  const sInput=isP?pDayStart:dayStartInput,eInput=isP?pDayEnd:dayEndInput;
+  const grid=document.getElementById(isP?'productDayGrid':'dayGrid');
+  const box=document.getElementById(isP?'productDayRange':'dayRange');
+  grid.addEventListener('click',e=>{
+    const btn=e.target.closest('button[data-date]');
+    if(!btn||btn.disabled)return;
+    const d=btn.dataset.date;
+    if(dayPickStage[scope]!=='end'||!sInput.value||d<sInput.value){
+      sInput.value=d;eInput.value=d;dayPickStage[scope]='end';
+    }else{
+      eInput.value=d;
+    }
+    if(isP)pApplyDay();else applyDay();
+    renderDayGrid(scope);
+  });
+  box.querySelectorAll('.pop-nav').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const step=Number(btn.dataset.nav);
+      const [y,m]=grid.dataset.view.split('-').map(Number);
+      let ny=y,nm=m;
+      if(step===2||step===-2)ny=y+step;
+      else{nm=m+step;if(nm<1){nm=12;ny--;}if(nm>12){nm=1;ny++;}}
+      grid.dataset.view=ymdPad(ny,nm);
+      renderDayGrid(scope);
+    });
+  });
 }
 function renderMonthGrid(scope){
   const isP=scope==='product';
@@ -1089,7 +1183,7 @@ dayStartInput.addEventListener('keydown',e=>{if(e.key==='Enter')applyDay();});
 dayEndInput.addEventListener('keydown',e=>{if(e.key==='Enter')applyDay();});
 monthInput.addEventListener('keydown',e=>{if(e.key==='Enter')applyMonth();});
 window.addEventListener('resize',()=>Object.values(C).forEach(c=>c.resize()));
-bindMonthGrid('shop');bindMonthGrid('product');
+bindDayGrid('shop');bindDayGrid('product');bindMonthGrid('shop');bindMonthGrid('product');
 if(maxDate){initWeekPicker();}
 renderAll();
 initProduct();
