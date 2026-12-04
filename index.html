@@ -39,7 +39,7 @@
   .ranges button{border:1px solid transparent;background:transparent;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:15px;color:#4E5969;transition:.18s}
   .ranges button:hover{color:var(--ink);background:rgba(254,44,85,.08)}
   .ranges button.active{background:#FE2C55;border-color:#FE2C55;color:#FFFFFF;font-weight:600}
-  #customRange[hidden],#monthRange[hidden],#dayRange[hidden],#weekRange[hidden],#productCustom[hidden],#productMonthRange[hidden]{display:none}
+  #customRange[hidden],#monthRange[hidden],#dayRange[hidden],#weekRange[hidden],#productDayRange[hidden],#productWeekRange[hidden],#productMonthRange[hidden]{display:none}
   .date-picker{display:flex;align-items:center;gap:6px;background:#FFFFFF;border:1px solid var(--line);padding:4px 6px;border-radius:8px}
   .date-picker input{border:1px solid var(--line);background:#FFFFFF;color:var(--ink);border-radius:6px;padding:6px 8px;font:inherit;font-size:14px;color-scheme:light}
   .date-picker input:focus{outline:none;border-color:var(--rose)}
@@ -68,8 +68,7 @@
   .tag.out{background:rgba(0,194,209,.10);color:#0097A7;border-color:rgba(0,194,209,.24)}
   .tag.fin{background:rgba(107,92,231,.09);color:#6B5CE7;border-color:rgba(107,92,231,.22)}
   .tag.product{background:rgba(255,140,26,.10);color:#D97706;border-color:rgba(255,140,26,.24)}
-  .product-ctrl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
-  #productCustom[hidden]{display:none}
+  .product-ctrl{display:flex;flex-direction:column;gap:8px;align-items:flex-start;width:520px;max-width:100%;margin-bottom:12px}
   .trend-chart{width:100%;height:280px;margin-bottom:12px}
   .mini-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
   .mini-grid>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--card2)}
@@ -232,18 +231,21 @@
 
     <div class="card full">
       <h3>单品数据看板 <span class="tag product">23 个单品 · 日度数据</span></h3>
-      <div class="sub">数据源：《猫红单品日报-EHD-2026》· 单品日度工作表 · 按日统计，支持自定义日期 · 站内=淘内消耗，站外=淘外消耗（折前口径）· 费率直接取源表「推广费率」行（单日原值，跨期按收入加权），ROI=收入÷推广费</div>
+      <div class="sub">数据源：《猫红单品日报-EHD-2026》· 单品日度工作表 · 按日统计，支持日/周/月选择 · 站内=淘内消耗，站外=淘外消耗（折前口径）· 费率直接取源表「推广费率」行（单日原值，跨期按收入加权），ROI=收入÷推广费</div>
       <div class="product-ctrl">
         <div class="ctrl"><span class="lab">时间范围</span><div class="ranges" id="productRanges">
-          <button data-days="7">近7天</button><button data-days="30" class="active">近30天</button>
-          <button data-days="month" title="选择自然月">月</button><button data-days="custom">自定义</button></div></div>
+          <button data-days="day">日</button><button data-days="week" class="active">周</button>
+          <button data-days="month" title="选择自然月">月</button></div></div>
+        <div class="ctrl" id="productWeekRange" hidden><span class="lab">选择周</span><div class="date-picker">
+          <input type="week" id="productWeekSelect" aria-label="单品选择周"></div>
+          <span class="date-error" id="productWeekError" role="status"></span></div>
         <div class="ctrl" id="productMonthRange" hidden><span class="lab">选择月份</span><div class="date-picker">
-          <input type="month" id="productMonthSelect" aria-label="单品选择月份"><button id="productApplyMonth">应用</button></div>
+          <input type="month" id="productMonthSelect" aria-label="单品选择月份"></div>
           <span class="date-error" id="productMonthError" role="status"></span></div>
-        <div class="ctrl" id="productCustom" hidden><span class="lab">选择日期</span><div class="date-picker">
-          <input type="date" id="productStart" aria-label="单品开始日期"><span class="lab">至</span>
-          <input type="date" id="productEnd" aria-label="单品结束日期"><button id="productApply">应用</button></div>
-          <span class="date-error" id="productError" role="status"></span></div>
+        <div class="ctrl" id="productDayRange" hidden><span class="lab">选择日期</span><div class="date-picker">
+          <input type="date" id="productDayStart" aria-label="单品开始日期"><span class="lab">至</span>
+          <input type="date" id="productDayEnd" aria-label="单品结束日期"></div>
+          <span class="date-error" id="productDayError" role="status"></span></div>
       </div>
       <div class="mini-grid" id="productKpis"></div>
       <div class="trend-chart" id="c_product_trend"></div>
@@ -479,25 +481,29 @@ function feeOf(rows){
 const pdDates = PD.map(r => r.date).sort();
 const pdMin = pdDates.length ? pdDates[0] : '';
 const pdMax = pdDates.length ? pdDates[pdDates.length-1] : '';
-let pDays = 30, pStart = '', pEnd = '', pSelectedMonth = '';
+let pDays = 'week', pStart = '', pEnd = '', pSelectedMonth = '', pWeekPicked = '', pWeekStart = '', pWeekEnd = '';
 const pGrain = 'D'; // 单品看板统一按日统计
-const pStartInput = document.getElementById('productStart');
-const pEndInput = document.getElementById('productEnd');
-const pCustom = document.getElementById('productCustom');
-const pError = document.getElementById('productError');
+const pDayStart = document.getElementById('productDayStart');
+const pDayEnd = document.getElementById('productDayEnd');
+const pDayRange = document.getElementById('productDayRange');
+const pDayError = document.getElementById('productDayError');
+const pWeekInput = document.getElementById('productWeekSelect');
+const pWeekRange = document.getElementById('productWeekRange');
+const pWeekError = document.getElementById('productWeekError');
 const pMonthInput = document.getElementById('productMonthSelect');
 const pMonthRange = document.getElementById('productMonthRange');
 const pMonthError = document.getElementById('productMonthError');
-[pStartInput, pEndInput].forEach(input => { input.min = pdMin; input.max = pdMax; });
+[pDayStart, pDayEnd].forEach(input => { input.min = pdMin; input.max = pdMax; });
 pMonthInput.min = pdMin.slice(0, 7); pMonthInput.max = pdMax.slice(0, 7);
+if (pdMin && pdMax) { pWeekInput.min = isoWeekOf(pdMin); pWeekInput.max = isoWeekOf(pdMax); }
+function pSyncDayEndMin(){ pDayEnd.min = pDayStart.value || pdMin; }
+function setActiveProductRange(v){ document.querySelectorAll('#productRanges button').forEach(b => b.classList.toggle('active', b.dataset.days === v)); }
 
 function productRecords(){
-  if (pDays === 'custom') return PD.filter(r => r.date >= pStart && r.date <= pEnd);
+  if (pDays === 'day') return PD.filter(r => r.date >= pStart && r.date <= pEnd);
+  if (pDays === 'week') return PD.filter(r => r.date >= pWeekStart && r.date <= pWeekEnd);
   if (pDays === 'month') return PD.filter(r => r.date.slice(0, 7) === pSelectedMonth);
-  const d = new Date(pdMax + 'T00:00:00');
-  d.setDate(d.getDate() - (pDays - 1));
-  const from = fmtD(d);
-  return PD.filter(r => r.date >= from && r.date <= pdMax);
+  return PD;
 }
 function productPeriods(records, grain){
   const groups = new Map();
@@ -603,28 +609,42 @@ function renderProduct(){
     }).join('');
   Object.values(C).forEach(c => c.resize());
 }
-function pShowCustom(){
-  pMonthRange.hidden = true; pMonthError.textContent = '';
-  pCustom.hidden = false; pError.textContent = '';
-  if (!pStart) {
-    const d = new Date(pdMax + 'T00:00:00'); d.setDate(d.getDate() - 6);
-    pStart = (pdMin && fmtD(d) < pdMin) ? pdMin : fmtD(d);
-  }
-  if (!pEnd) pEnd = pdMax;
-  pStartInput.value = pStart; pEndInput.value = pEnd;
+function pCap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+function pHidePicker(range){
+  const picker = document.getElementById('product' + pCap(range) + 'Range');
+  const err = document.getElementById('product' + pCap(range) + 'Error');
+  if (picker) picker.hidden = true;
+  if (err) err.textContent = '';
 }
-function pShowMonth(){
-  pCustom.hidden = true; pError.textContent = '';
-  pMonthRange.hidden = false; pMonthError.textContent = '';
+function pHideAllPickers(){ pHidePicker('day'); pHidePicker('week'); pHidePicker('month'); }
+function pInitDayPicker(){
+  if (!pStart) pStart = pdMax;
+  if (!pEnd) pEnd = pStart;
+  pDayStart.value = pStart; pDayEnd.value = pEnd; pSyncDayEndMin();
+}
+function pShowDayPicker(){ pHideAllPickers(); pInitDayPicker(); pDayRange.hidden = false; }
+function pSetWeek(w){ pWeekPicked = w; pWeekStart = mondayOfISO(w); pWeekEnd = addDays(pWeekStart, 6); }
+function pInitWeekPicker(){
+  if (!pWeekPicked) { pWeekPicked = isoWeekOf(pdMax); pSetWeek(pWeekPicked); }
+  pWeekInput.value = pWeekPicked;
+}
+function pShowWeekPicker(){ pHideAllPickers(); pInitWeekPicker(); pWeekRange.hidden = false; }
+function pInitMonthPicker(){
   if (!pSelectedMonth) pSelectedMonth = pdMax.slice(0, 7);
   pMonthInput.value = pSelectedMonth;
 }
-function pApplyCustom(){
-  const s = pStartInput.value, e = pEndInput.value;
-  if (!s || !e) { pError.textContent = '请选择完整的起止日期'; return; }
-  if (s > e) { pError.textContent = '开始日期不能晚于结束日期'; return; }
-  if (s < pdMin || e > pdMax) { pError.textContent = '可选范围：' + pdMin + ' 至 ' + pdMax; return; }
-  pStart = s; pEnd = e; pError.textContent = ''; renderProduct();
+function pShowMonthPicker(){ pHideAllPickers(); pInitMonthPicker(); pMonthRange.hidden = false; }
+function pApplyDay(){
+  const s = pDayStart.value, e = pDayEnd.value || s;
+  if (!s || !e) { pDayError.textContent = '请选择完整的起止日期'; return; }
+  if (s > e) { pDayError.textContent = '开始日期不能晚于结束日期'; return; }
+  if (s < pdMin || e > pdMax) { pDayError.textContent = '可选范围：' + pdMin + ' 至 ' + pdMax; return; }
+  pStart = s; pEnd = e; pDayError.textContent = ''; pDays = 'day'; setActiveProductRange('day'); renderProduct();
+}
+function pApplyWeek(){
+  const w = pWeekInput.value;
+  if (!w) { pWeekError.textContent = '请选择周'; return; }
+  pSetWeek(w); pWeekError.textContent = ''; pDays = 'week'; setActiveProductRange('week'); renderProduct();
 }
 function pApplyMonth(){
   const m = pMonthInput.value;
@@ -632,27 +652,68 @@ function pApplyMonth(){
   if (m < pdMin.slice(0, 7) || m > pdMax.slice(0, 7)) {
     pMonthError.textContent = '可选月份：' + pdMin.slice(0, 7) + ' 至 ' + pdMax.slice(0, 7); return;
   }
-  pSelectedMonth = m; pMonthError.textContent = ''; renderProduct();
+  pSelectedMonth = m; pMonthError.textContent = ''; pDays = 'month'; setActiveProductRange('month'); renderProduct();
+}
+function pPickerHasFocus(range){
+  const picker = document.getElementById('product' + pCap(range) + 'Range');
+  return !!(picker && picker.contains(document.activeElement));
+}
+let pHoverTimer = null;
+function pCancelHoverHide(){ if (pHoverTimer) { clearTimeout(pHoverTimer); pHoverTimer = null; } }
+function pScheduleHoverHide(range){
+  pCancelHoverHide();
+  pHoverTimer = setTimeout(() => {
+    const btn = document.querySelector('#productRanges button[data-days="' + range + '"]');
+    const picker = document.getElementById('product' + pCap(range) + 'Range');
+    if ((!btn || !btn.matches(':hover')) && (!picker || !picker.matches(':hover')) && !pPickerHasFocus(range)) pHidePicker(range);
+    pHoverTimer = null;
+  }, 220);
+}
+function pShowRangePicker(range){
+  pCancelHoverHide();
+  if (range === 'day') pShowDayPicker();
+  else if (range === 'week') pShowWeekPicker();
+  else if (range === 'month') pShowMonthPicker();
 }
 function initProduct(){
   if (!PD.length) {
     document.getElementById('productKpis').innerHTML = '<div>暂无单品数据</div>';
     return;
   }
-  document.getElementById('productRanges').addEventListener('click', e => {
+  const ranges = document.getElementById('productRanges');
+  const box = document.querySelector('.product-ctrl');
+  ranges.addEventListener('click', e => {
     if (e.target.tagName !== 'BUTTON') return;
-    document.querySelectorAll('#productRanges button').forEach(b => b.classList.remove('active'));
-    e.target.classList.add('active');
     const v = e.target.dataset.days;
-    if (v === 'custom') { pDays = 'custom'; pShowCustom(); }
-    else if (v === 'month') { pDays = 'month'; pShowMonth(); }
-    else { pDays = +v; pCustom.hidden = true; pMonthRange.hidden = true; pError.textContent = ''; pMonthError.textContent = ''; }
+    setActiveProductRange(v);
+    if (v === 'day') { pDays = 'day'; pInitDayPicker(); }
+    else if (v === 'week') { pDays = 'week'; pInitWeekPicker(); }
+    else if (v === 'month') { pDays = 'month'; pInitMonthPicker(); }
     renderProduct();
   });
-  document.getElementById('productApply').addEventListener('click', pApplyCustom);
-  document.getElementById('productApplyMonth').addEventListener('click', pApplyMonth);
-  [pStartInput, pEndInput].forEach(input => input.addEventListener('keydown', e => { if (e.key === 'Enter') pApplyCustom(); }));
+  document.querySelectorAll('#productRanges button[data-days]').forEach(btn => {
+    btn.addEventListener('mouseenter', () => pShowRangePicker(btn.dataset.days));
+    btn.addEventListener('mouseleave', () => pScheduleHoverHide(btn.dataset.days));
+  });
+  ['day','week','month'].forEach(range => {
+    const picker = document.getElementById('product' + pCap(range) + 'Range');
+    picker.addEventListener('mouseenter', pCancelHoverHide);
+    picker.addEventListener('mouseleave', () => pScheduleHoverHide(range));
+  });
+  box.addEventListener('focusin', pCancelHoverHide);
+  box.addEventListener('focusout', e => {
+    const picker = e.target.closest('.ctrl[id^="product"][id$="Range"]');
+    if (picker) pScheduleHoverHide(picker.id.replace('product','').replace('Range','').toLowerCase());
+  });
+  box.addEventListener('mouseleave', () => { pCancelHoverHide(); if (!box.contains(document.activeElement)) pHideAllPickers(); });
+  pDayStart.addEventListener('change', () => { pDayEnd.value = pDayStart.value; pSyncDayEndMin(); pApplyDay(); });
+  pDayEnd.addEventListener('change', () => { if (pDayEnd.value < pDayStart.value) pDayEnd.value = pDayStart.value; pApplyDay(); });
+  pWeekInput.addEventListener('change', pApplyWeek);
+  pMonthInput.addEventListener('change', pApplyMonth);
+  [pDayStart, pDayEnd].forEach(input => input.addEventListener('keydown', e => { if (e.key === 'Enter') pApplyDay(); }));
+  pWeekInput.addEventListener('keydown', e => { if (e.key === 'Enter') pApplyWeek(); });
   pMonthInput.addEventListener('keydown', e => { if (e.key === 'Enter') pApplyMonth(); });
+  pInitWeekPicker();
   renderProduct();
 }
 function renderFinTable(rows){
