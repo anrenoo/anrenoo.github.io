@@ -571,7 +571,7 @@ function renderOverview(){
 }
 /* 运营日报：按用户提供的 12/5 日报模板生成 */
 const OPS_TARGETS={
-  '2026-12':{gsv:10000000,l2:0.213,stationRoi:2.3,feeRate:0.39,out:{
+  '2026-12':{gsv:10000000,l2:0.213,stationRoi:2.3,feeRate:0.40,out:{
     '小红书':{cost:368000,roi:1.90},'B站':{cost:400000,roi:2.00},
     '微博':{cost:550000,roi:1.80},'腾讯UD':{cost:780000,roi:1.85}
   }}
