@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>店铺经营分析系统 · 店铺/单品/推广/预警/周报/月报</title>
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
-<link rel="stylesheet" href="style.css?v=20261208m">
+<link rel="stylesheet" href="style.css?v=20261208n">
 </head>
 <body>
 <div class="lock-screen" id="lockScreen">
@@ -32,6 +32,7 @@
       <div class="nav-label">分析</div>
       <button class="nav-item active" data-page="overview"><span class="ico">◫</span>店铺总览</button>
       <button class="nav-item" data-page="products"><span class="ico">▤</span>单品分析</button>
+      <button class="nav-item" data-page="traffic"><span class="ico">◈</span>流量分析</button>
       <button class="nav-item" data-page="ads"><span class="ico">◎</span>推广分析</button>
       <button class="nav-item" data-page="alerts"><span class="ico">△</span>预警中心 <span class="badge" id="navAlertBadge">0</span></button>
       <div class="nav-label">报表</div>
@@ -76,6 +77,7 @@
     <div class="content">
       <div class="page" id="page-overview"></div>
       <div class="page" id="page-products" hidden></div>
+      <div class="page" id="page-traffic" hidden></div>
       <div class="page" id="page-ads" hidden></div>
       <div class="page" id="page-alerts" hidden></div>
       <div class="page" id="page-reports" hidden></div>
@@ -89,7 +91,7 @@
 <div class="alert-detail" id="alertDetailModal"></div>
 <div class="alert-detail" id="alertRuleModal"></div>
 
-<script src="data.js?v=20261208m"></script>
-<script src="app2-20261208m.js?v=20261208m"></script>
+<script src="data.js?v=20261208n"></script>
+<script src="app2-20261208n.js?v=20261208n"></script>
 </body>
 </html>

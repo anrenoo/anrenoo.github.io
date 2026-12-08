@@ -811,6 +811,45 @@ function renderProducts(){
   h+=`<div class="rp-doc" id="prodDayDoc">${dayDoc?dayDoc.html:'<div class="empty">该单品该日暂无数据，换一个日期或单品试试。</div>'}</div></div>`;
   $('#page-products').innerHTML=h;
 }
+function renderTraffic(){
+  const st=R.overview||{}, ds=shopDates(st.dates);
+  const s=k=>sum(ds,k);
+  const visitors=s('商品访客'), buyers=s('支付买家数'), adds=s('加购人数'), gmv=s('GMV'), gsv=s('GSV');
+  const brandV=s('品牌词访客'), catV=s('品类词访客'), searchV=s('搜索访客');
+  const cvr=visitors?buyers/visitors:0, addRate=visitors?adds/visitors:0;
+  const kpi=(label,value,foot)=>`<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-foot">${foot}</div></div>`;
+  let h=`<div class="note"><b>${rangeLabel(st)}</b> · ${st.start||'—'} ~ ${st.end||'—'} · 数据取自「EHD打品监控表」第一张表「店铺总体」 · 当前范围 ${ds.length} 天</div>`;
+  h+=sourceBar([
+    ['EHD打品监控表 · 店铺总体','流量分析（访客 / 买家 / 转化 / 加购 / 搜索词）',Object.keys(D.shop||{}).length+' 天 · 日级']
+  ]);
+  h+='<div class="card"><div class="card-head"><h2>范围汇总</h2><span class="hint">访客 / 买家 / 成交 / 加购按日累加；转化率、UV价值、客单价按汇总口径重算</span></div><div class="grid grid-4">';
+  h+=kpi('商品访客',fmt0(visitors),`${ds.length} 天累计`);
+  h+=kpi('支付买家',fmt0(buyers),`支付转化率 ${pct(cvr)}`);
+  h+=kpi('加购人数',fmt0(adds),`加购率 ${pct(addRate)}`);
+  h+=kpi('搜索访客',fmt0(searchV),`占访客 ${pct(visitors?searchV/visitors:0)}`);
+  h+=kpi('品牌词访客',fmt0(brandV),`成交 ¥${fmt0(s('品牌词成交'))}`);
+  h+=kpi('品类词访客',fmt0(catV),`成交 ¥${fmt0(s('品类成交'))}`);
+  h+=kpi('搜索成交',`¥${fmtW(s('搜索成交'))}`,`UV价值 ${visitors?(gsv/visitors).toFixed(2):'—'}`);
+  h+=kpi('客单价',buyers?(gmv/buyers).toFixed(2):'—',`GSV ¥${fmtW(gsv)}`);
+  h+='</div></div>';
+  const cols=['商品访客','支付买家数','支付转化率','加购人数','品牌词访客','品牌词成交','品类词访客','品类成交','搜索访客','搜索成交','UV价值','客单价'];
+  h+='<div class="card" style="margin-top:16px"><div class="card-head"><h2>流量日明细</h2><span class="hint">店铺总体日级数据 · 跟随顶部时间范围'+(ds.length>31?' · 显示最近 31 天':'')+'</span></div>';
+  if(ds.length){
+    h+='<div class="table-wrap"><table class="wide-table"><thead><tr><th>日期</th>'+cols.map(k=>`<th>${esc(k)}</th>`).join('')+'</tr></thead><tbody>';
+    ds.slice().reverse().slice(0,31).forEach(d=>{
+      const r=D.shop[d]||{};
+      h+=`<tr><td>${d}</td>`+cols.map(k=>`<td>${fmtMetric(k,r[k])}</td>`).join('')+'</tr>';
+    });
+    h+='</tbody><tfoot><tr><td>范围合计 / 均值</td>'+cols.map(k=>{
+      if(k==='支付转化率') return `<td>${pct(cvr)}</td>`;
+      if(k==='UV价值') return `<td>${visitors?(gsv/visitors).toFixed(2):'—'}</td>`;
+      if(k==='客单价') return `<td>${buyers?(gmv/buyers).toFixed(2):'—'}</td>`;
+      return `<td>${fmtMetric(k,s(k))}</td>`;
+    }).join('')+'</tr></tfoot></table></div>';
+  }else h+='<div class="empty">该时间范围没有店铺总体流量数据</div>';
+  h+='</div>';
+  $('#page-traffic').innerHTML=h;
+}
 function renderAds(){
   const st=R.ads, ds=st.dates;
   const pr=promoDatesFor(ds), pds=pr.dates, m=promoMetrics(pds);
@@ -937,7 +976,7 @@ function renderData(){
   h+='<div class="card"><h3>数据更新方式</h3><div class="hint">这四份表是金山在线文档。更新数据后，重新导出/读取并运行 .data-ref/parse2.py 即可刷新数据集。本地系统会自动加载最新 dataset.json。</div></div>';
   $('#page-data').innerHTML=h;
 }
-const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],ads:['推广分析','站内渠道 · 站外渠道 · ROI'],alerts:['预警中心','分级待办清单'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','金山文档多人在线编辑'],data:['数据管理','已接入数据表']};
+const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['流量分析','店铺总体 · 访客 / 转化 / 搜索词'],ads:['推广分析','站内渠道 · 站外渠道 · ROI'],alerts:['预警中心','分级待办清单'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','金山文档多人在线编辑'],data:['数据管理','已接入数据表']};
 /* 时间条控制 + 每个板块独立浮窗 */
 function setBoardGran(board,g,noRender){
   const st=R[board];
@@ -1151,7 +1190,7 @@ function renderAll(){
   $$('.page').forEach(p=>p.hidden=true); $('#page-'+curPage).hidden=false;
   const m=PAGE_META[curPage]; $('#pageTitle').textContent=m[0];$('#pageSub').textContent=m[1];
   $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===curPage));
-  ({overview:renderOverview,products:renderProducts,ads:renderAds,alerts:renderAlerts,reports:renderReports,collab:renderCollab,data:renderData})[curPage]();
+  ({overview:renderOverview,products:renderProducts,traffic:renderTraffic,ads:renderAds,alerts:renderAlerts,reports:renderReports,collab:renderCollab,data:renderData})[curPage]();
 }
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2400);}
 function bind(){
