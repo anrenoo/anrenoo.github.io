@@ -293,17 +293,17 @@ function alertsOf(dates, st){
 /* 单品经营明细：指标列分组与格式化（含付费流量全指标） */
 const METRIC_GROUPS=[
   ['销售数据',['商品访客','停留时间','支付转化率','转化率','跳出率','加购人数','收藏人数','加购率','收藏率','加购转化','支付买家数','GMV','退款金额','退款率','GSV','客单价','UV价值']],
-  ['免费流量',['手淘推荐访客','手淘推荐支付金额','手淘推荐支付人数','手淘推荐转化','搜索访客','搜索成交','搜索支付人数','搜索转化','手淘搜索加购人数','手套搜索加购人数','品牌词访客','品牌词成交','品牌词支付人数','品牌支付人数','品牌词转化','品类词访客','品类成交','品类词支付人数','品类支付人数','品类转化']],
-  ['直通车',['直通车费用','直通车成交','直通车直接成交','直通车ROI','直通车总ROI','直通车CPC','直通车CTR','直通车费比']],
-  ['引力魔方',['引力费用','引力成交','引力直接成交','引力ROI','引力总ROI','引力CPC','引力CTR','引力费比']],
-  ['全站',['全站费用','全站成交','全站ROI','全站CPC','全站CTR','全站费比']],
-  ['超级短视频',['超级短视频费用','超级短视频成交','超级短视频ROI','超级短视频CPC','超级短视频CTR','超级短视频费比']],
-  ['店铺直达',['店铺直达费用','店铺直达成交','店铺直达ROI','店铺直达CPC','店铺直达CTR','店铺直达费比']],
+  ['免费流量',['手淘推荐访客','手淘推荐成交','手淘推荐支付金额','手淘推荐支付人数','手淘推荐转化','搜索访客','搜索成交','搜索支付人数','搜索转化','搜索支付转化率','手淘搜索加购人数','手套搜索加购人数','手搜GSV','手搜加购','品牌词访客','品牌词成交','品牌词支付人数','品牌支付人数','品牌词转化','品类词访客','品类词成交','品类词支付人数','品类支付人数','品类词转化','品类转化']],
+  ['直通车',['直通车费用','直通车成交','直通车直接成交','直通车总成交','直通车ROI','直通车总ROI','直通车直接ROI','直通车CPC','直通车CPC-平均点击花费','直通车CTR','直通车CVR-点击转化率','直通车费比']],
+  ['引力魔方',['引力费用','引力成交','引力魔方消耗','引力魔方成交','引力直接成交','引力ROI','引力总ROI','引力CPC','引力CTR','引力CVR','引力费比']],
+  ['全站',['全站费用','全站成交','全站ROI','全站CPC','全站CTR','全站CVR','全站费比']],
+  ['超级短视频',['超级短视频费用','超级短视频成交','超级短视频ROI','超级短视频CPC','超级短视频CTR','超级短视频CVR','超级短视频费比']],
+  ['店铺直达',['店铺直达费用','店铺直达成交','店铺直达ROI','店铺直达CPC','店铺直达CTR','店铺直达CVR','店铺直达费比']],
   ['站内汇总',['站内付费费比','站外费比','站内外总费比','站内总费用','站内总ROI','站内总费比']]
 ];
 function fmtMetric(k,v){
   if(v==null||v==='')return '—';
-  if(/费比|费率|转化率|退款率|率$|CTR/.test(k))return pct(v);
+  if(/费比|费率|转化率|退款率|转化$|率$|CTR|CVR/.test(k))return pct(v);
   if(/ROI|CPC|UV价值|停留时间/.test(k))return num(v).toFixed(2);
   if(/费用|成交|金额|GMV|GSV/.test(k))return '¥'+fmt0(v);
   return fmt0(v);
@@ -822,6 +822,9 @@ function renderTraffic(){
   const ztV=ds.reduce((a,d)=>a+ztVisits(d),0);
   const searchCvr=searchV?ds.reduce((a,d)=>{const r=D.shop[d]||{};return a+num(r['搜索转化'])*num(r['搜索访客']);},0)/searchV:0;
   const ztCvr=ztV?ds.reduce((a,d)=>a+num((D.shop[d]||{})['直通车CVR-点击转化率'])*ztVisits(d),0)/ztV:0;
+  const rateW=(rk,bk)=>{const base=s(bk);return base?ds.reduce((a,d)=>a+num((D.shop[d]||{})[rk])*num((D.shop[d]||{})[bk]),0)/base:0;};
+  const paidClicks=(fk,ck)=>ds.reduce((a,d)=>{const r=D.shop[d]||{},cpc=num(r[ck]);return a+(cpc?num(r[fk])/cpc:0);},0);
+  const paidCvr=(fk,ck,vk)=>{const clk=paidClicks(fk,ck);return clk?ds.reduce((a,d)=>{const r=D.shop[d]||{},cpc=num(r[ck]);return a+num(r[vk])*(cpc?num(r[fk])/cpc:0);},0)/clk:0;};
   const kpi=(label,value,foot)=>`<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-foot">${foot}</div></div>`;
   let h=`<div class="note"><b>${rangeLabel(st)}</b> · ${st.start||'—'} ~ ${st.end||'—'} · 数据取自「EHD打品监控表」第一张表「店铺总体」 · 当前范围 ${ds.length} 天</div>`;
   h+=sourceBar([
@@ -843,24 +846,52 @@ function renderTraffic(){
   h+=kpi('直通车访客',fmt0(ztV),`点击转化率 ${pct(ztCvr)}`);
   h+=kpi('直通车点击转化率',pct(ztCvr),`折算访客 ${fmt0(ztV)}`);
   h+='</div></div>';
-  const cols=['商品访客','支付买家数','支付转化率','加购人数','搜索访客','搜索支付转化率','直通车访客','直通车点击转化率','品牌词访客','品牌词成交','品类词访客','品类成交','搜索成交','UV价值','客单价'];
-  h+='<div class="card" style="margin-top:16px"><div class="card-head"><h2>流量日明细</h2><span class="hint">店铺总体日级数据 · 含搜索支付转化率与直通车点击转化率 · 跟随顶部时间范围'+(ds.length>31?' · 显示最近 31 天':'')+'</span></div>';
+  const channels=[
+    ['手淘推荐',s('手淘推荐访客'),s('手淘推荐成交'),s('手淘推荐支付人数'),rateW('手淘推荐转化','手淘推荐访客'),'原表「手淘推荐转化」'],
+    ['搜索',searchV,s('搜索成交'),s('搜索支付人数'),rateW('搜索转化','搜索访客'),'原表「搜索转化」'],
+    ['品牌词',brandV,s('品牌词成交'),s('品牌词支付人数'),rateW('品牌词转化','品牌词访客'),'原表「品牌词转化」'],
+    ['品类词',catV,s('品类成交'),s('品类词支付人数'),rateW('品类转化','品类词访客'),'原表「品类转化」'],
+    ['直通车',ztV,s('直通车总成交'),null,ztCvr,'费用÷CPC折算访客；原表「CVR-点击转化率」'],
+    ['引力魔方',paidClicks('引力费用','引力CPC'),s('引力成交'),null,paidCvr('引力费用','引力CPC','引力CVR'),'费用÷CPC折算访客；原表「引力CVR」'],
+    ['全站',paidClicks('全站费用','全站CPC'),s('全站成交'),null,paidCvr('全站费用','全站CPC','全站CVR'),'费用÷CPC折算访客；原表「全站CVR」'],
+    ['超级短视频',paidClicks('超级短视频费用','超级短视频CPC'),s('超级短视频成交'),null,paidCvr('超级短视频费用','超级短视频CPC','超级短视频CVR'),'费用÷CPC折算访客；原表「CVR」'],
+    ['店铺直达',paidClicks('店铺直达费用','店铺直达CPC'),s('店铺直达成交'),null,paidCvr('店铺直达费用','店铺直达CPC','店铺直达CVR'),'费用÷CPC折算访客；原表「CVR」']
+  ];
+  h+='<div class="card" style="margin-top:16px"><div class="card-head"><h2>各流量转化汇总</h2><span class="hint">全部渠道访客 / 成交 / 支付人数 / 转化率均取店铺总体原表；付费渠道访客按费用÷CPC折算</span></div>';
+  h+='<div class="table-wrap"><table class="wide-table"><thead><tr><th>渠道</th><th>访客 / 点击</th><th>成交</th><th>支付人数</th><th>转化率 / CVR</th><th>口径</th></tr></thead><tbody>';
+  channels.forEach(c=>{h+=`<tr><td><b>${esc(c[0])}</b></td><td>${fmt0(c[1])}</td><td>${fmtMetric('成交',c[2])}</td><td>${c[3]==null?'—':fmt0(c[3])}</td><td><b>${pct(c[4])}</b></td><td>${esc(c[5])}</td></tr>`;});
+  h+='</tbody></table></div></div>';
+  const cols=['商品访客','支付买家数','支付转化率','加购人数','加购率','收藏人数','收藏率','跳出率','停留时间','手淘推荐访客','手淘推荐成交','手淘推荐支付人数','手淘推荐转化','搜索访客','搜索成交','搜索支付人数','搜索转化','搜索支付转化率','手淘搜索加购人数','品牌词访客','品牌词成交','品牌词支付人数','品牌词转化','品类词访客','品类成交','品类词支付人数','品类转化','直通车访客','直通车费用','直通车总成交','直通车CPC-平均点击花费','直通车CVR-点击转化率','直通车点击转化率','直通车ROI','引力费用','引力成交','引力ROI','引力CPC','引力CVR','全站费用','全站成交','全站ROI','全站CPC','全站CVR','超级短视频费用','超级短视频成交','超级短视频ROI','超级短视频CPC','超级短视频CVR','店铺直达费用','店铺直达成交','店铺直达ROI','店铺直达CPC','店铺直达CVR','UV价值','客单价'];
+  h+='<div class="card" style="margin-top:16px"><div class="card-head"><h2>流量日明细</h2><span class="hint">店铺总体日级数据 · 含全部流量指标与各渠道转化率 · 跟随顶部时间范围'+(ds.length>31?' · 显示最近 31 天':'')+'</span></div>';
+  const rateTotals={'支付转化率':cvr,'加购率':rateW('加购率','商品访客'),'收藏率':rateW('收藏率','商品访客'),'跳出率':rateW('跳出率','商品访客'),
+    '手淘推荐转化':rateW('手淘推荐转化','手淘推荐访客'),'搜索转化':rateW('搜索转化','搜索访客'),'搜索支付转化率':rateW('搜索支付转化率','搜索访客')||searchCvr,
+    '品牌词转化':rateW('品牌词转化','品牌词访客'),'品类转化':rateW('品类转化','品类词访客'),
+    '直通车CVR-点击转化率':ztCvr,'直通车点击转化率':ztCvr,
+    '引力CVR':paidCvr('引力费用','引力CPC','引力CVR'),'全站CVR':paidCvr('全站费用','全站CPC','全站CVR'),
+    '超级短视频CVR':paidCvr('超级短视频费用','超级短视频CPC','超级短视频CVR'),'店铺直达CVR':paidCvr('店铺直达费用','店铺直达CPC','店铺直达CVR')};
+  const roiTotals={'直通车ROI':s('直通车总成交')?s('直通车总成交')/s('直通车费用'):0,'引力ROI':s('引力成交')?s('引力成交')/s('引力费用'):0,
+    '全站ROI':s('全站成交')?s('全站成交')/s('全站费用'):0,'超级短视频ROI':s('超级短视频成交')?s('超级短视频成交')/s('超级短视频费用'):0,
+    '店铺直达ROI':s('店铺直达成交')?s('店铺直达成交')/s('店铺直达费用'):0,'站内总ROI':s('站内总费用')?s('GMV')/s('站内总费用'):0};
+  const cpcTotals={'直通车CPC-平均点击花费':ztV?s('直通车费用')/ztV:0,'引力CPC':paidClicks('引力费用','引力CPC')?s('引力费用')/paidClicks('引力费用','引力CPC'):0,
+    '全站CPC':paidClicks('全站费用','全站CPC')?s('全站费用')/paidClicks('全站费用','全站CPC'):0,
+    '超级短视频CPC':paidClicks('超级短视频费用','超级短视频CPC')?s('超级短视频费用')/paidClicks('超级短视频费用','超级短视频CPC'):0,
+    '店铺直达CPC':paidClicks('店铺直达费用','店铺直达CPC')?s('店铺直达费用')/paidClicks('店铺直达费用','店铺直达CPC'):0};
   if(ds.length){
     h+='<div class="table-wrap"><table class="wide-table"><thead><tr><th>日期</th>'+cols.map(k=>`<th>${esc(k)}</th>`).join('')+'</tr></thead><tbody>';
     ds.slice().reverse().slice(0,31).forEach(d=>{
       const r=D.shop[d]||{};
       h+=`<tr><td>${d}</td>`+cols.map(k=>{
-        if(k==='搜索支付转化率') return `<td>${pct(num(r['搜索转化']))}</td>`;
+        if(k==='搜索支付转化率') return `<td>${pct(num(r['搜索支付转化率'])||num(r['搜索转化']))}</td>`;
         if(k==='直通车访客') return `<td>${fmt0(ztVisits(d))}</td>`;
         if(k==='直通车点击转化率') return `<td>${pct(num(r['直通车CVR-点击转化率']))}</td>`;
         return `<td>${fmtMetric(k,r[k])}</td>`;
       }).join('')+'</tr>';
     });
     h+='</tbody><tfoot><tr><td>范围合计 / 均值</td>'+cols.map(k=>{
-      if(k==='支付转化率') return `<td>${pct(cvr)}</td>`;
-      if(k==='搜索支付转化率') return `<td>${pct(searchCvr)}</td>`;
       if(k==='直通车访客') return `<td>${fmt0(ztV)}</td>`;
-      if(k==='直通车点击转化率') return `<td>${pct(ztCvr)}</td>`;
+      if(Object.prototype.hasOwnProperty.call(rateTotals,k)) return `<td>${pct(rateTotals[k])}</td>`;
+      if(Object.prototype.hasOwnProperty.call(roiTotals,k)) return `<td>${roiTotals[k].toFixed(2)}</td>`;
+      if(Object.prototype.hasOwnProperty.call(cpcTotals,k)) return `<td>${cpcTotals[k].toFixed(2)}</td>`;
       if(k==='UV价值') return `<td>${visitors?(gsv/visitors).toFixed(2):'—'}</td>`;
       if(k==='客单价') return `<td>${buyers?(gmv/buyers).toFixed(2):'—'}</td>`;
       return `<td>${fmtMetric(k,s(k))}</td>`;
