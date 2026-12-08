@@ -108,6 +108,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .goal-bar{height:8px;border-radius:8px;background:rgba(255,255,255,.22);margin-top:18px;overflow:hidden;position:relative;z-index:1}
 .goal-bar>i{display:block;height:100%;border-radius:8px;background:#fff}
 .goal-meta{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;margin-top:8px;opacity:.9;position:relative;z-index:1}
+.goal-fee{position:relative;z-index:1;margin-top:12px;padding:10px 12px;border-radius:11px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16)}
+.goal-fee-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:rgba(255,255,255,.82)}
+.goal-fee-vals{display:flex;align-items:center;gap:12px}
+.goal-fee-vals b{font-size:13px;font-weight:600;color:#fff}
+.goal-fee-vals b.ok{color:#c8f3e4}
+.goal-fee-vals b.over{color:#ffd2cc}
+.goal-fee-track{height:6px;border-radius:6px;background:rgba(255,255,255,.22);margin-top:8px;overflow:hidden}
+.goal-fee-track>i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#9ad9c6,#fff)}
+.goal-fee-track>i.over{background:linear-gradient(90deg,#ffd2cc,#fff)}
+.goal-fee-note{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10.5px;color:rgba(255,255,255,.78);margin-top:6px}
+.goal-fee-note .ok{color:#c8f3e4}
+.goal-fee-note .over{color:#ffd2cc}
 .goal-chart{position:relative;z-index:1;margin-top:14px;padding:10px 12px 4px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:11px}
 .goal-chart-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:rgba(255,255,255,.78);margin-bottom:4px}
 .gsv-svg{display:block;width:100%;height:auto;aspect-ratio:1000/240}

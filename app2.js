@@ -12,7 +12,7 @@ const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':
 const sortedDates = obj=>Object.keys(obj||{}).sort();
 let curPage='overview', curReport='daily', curProduct='', prodDaySel='', prodDayDate='', prodDayText='', reportText='', focusAlertId='';
 let alertIndex={};
-const DEFAULT_ALERT_RULES={stationWatch:2.2,stationUrgent:1.9,outWatch:1.9,outUrgent:1.6,salesWatch:10,salesUrgent:15};
+const DEFAULT_ALERT_RULES={stationWatch:2.2,stationUrgent:1.9,outWatch:1.9,outUrgent:1.6,salesWatch:10,salesUrgent:15,prodSlideDays:2};
 function loadAlertRules(){
   const out={...DEFAULT_ALERT_RULES};
   try{
@@ -225,6 +225,34 @@ function alertsOf(dates, st){
     const g0=num(D.shop[d0].GMV), g1=num(D.shop[d1].GMV), chg=(g1-g0)/g0;
     if(chg<=-num(alertRules.salesWatch)/100) list.push({lv:chg<=-num(alertRules.salesUrgent)/100?'red':'amber',t:`全店销售额日环比 ${(chg*100).toFixed(1)}%`,d:`${d1} ¥${fmt0(g1)} ← ${d0} ¥${fmt0(g0)}`,tip:'查流量、转化与价格活动'});
   }
+  // 单品数据连续下滑：单品监控 GMV，按同名单品汇总；要求自然日连续且逐日递减
+  const slideDays=Math.max(2,Math.floor(num(alertRules.prodSlideDays)||2));
+  const pAgg={};
+  Object.values(D.products||{}).forEach(p=>{
+    const name=String(p.name||'').trim()||'未命名单品';
+    const daily=p.daily||{};
+    ds.forEach(d=>{
+      const rec=daily[d]; if(!rec) return;
+      const v=num(rec.GMV)||num(rec.GSV);
+      if(v>0){pAgg[name]=pAgg[name]||{};pAgg[name][d]=(pAgg[name][d]||0)+v;}
+    });
+  });
+  const slideHits=[];
+  Object.entries(pAgg).forEach(([name,m])=>{
+    const ks=sortedDates(m); if(ks.length<slideDays+1) return;
+    const tail=ks.slice(-(slideDays+1));
+    let ok=true;
+    for(let i=1;i<tail.length;i++){
+      if(!(m[tail[i]]<m[tail[i-1]])||addDays(tail[i-1],1)!==tail[i]){ok=false;break;}
+    }
+    if(ok) slideHits.push({name,chain:tail.map(d=>`${d.slice(5)} ¥${fmtW(m[d])}`).join(' → '),drop:m[tail[0]]-m[tail[tail.length-1]]});
+  });
+  if(slideHits.length){
+    slideHits.sort((a,b)=>b.drop-a.drop);
+    const top=slideHits.slice(0,4).map(x=>`${x.name} ${x.chain}`).join('；');
+    const more=slideHits.length>4?`；另有 ${slideHits.length-4} 个单品`:'';
+    list.push({lv:'amber',t:`单品销售额连续${slideDays}天下滑 ${slideHits.length}个`,d:top+more,tip:'查对应单品流量、转化、价格与推广计划'});
+  }
   const lv={red:0,amber:1,blue:2};
   list.sort((a,b)=>lv[a.lv]-lv[b.lv]);
   let seq=0;
@@ -318,7 +346,7 @@ function closeAlertDetail(){
   if(box){box.classList.remove('show');box.innerHTML='';}
 }
 function alertRuleSummary(){
-  return `站内ROI <${num(alertRules.stationWatch).toFixed(2)} 关注 / <${num(alertRules.stationUrgent).toFixed(2)} 紧急 · 站外ROI <${num(alertRules.outWatch).toFixed(2)} 关注 / <${num(alertRules.outUrgent).toFixed(2)} 紧急 · 销售额下滑 ≥${num(alertRules.salesWatch)}% 关注 / ≥${num(alertRules.salesUrgent)}% 紧急`;
+  return `站内ROI <${num(alertRules.stationWatch).toFixed(2)} 关注 / <${num(alertRules.stationUrgent).toFixed(2)} 紧急 · 站外ROI <${num(alertRules.outWatch).toFixed(2)} 关注 / <${num(alertRules.outUrgent).toFixed(2)} 紧急 · 销售额下滑 ≥${num(alertRules.salesWatch)}% 关注 / ≥${num(alertRules.salesUrgent)}% 紧急 · 单品连续下滑 ≥${Math.max(2,Math.floor(num(alertRules.prodSlideDays)||2))}天提示`;
 }
 function ruleField(key,label,suffix,step){
   return `<label class="rule-row"><span>${esc(label)}</span><span class="rule-input"><input type="number" step="${step}" data-rule-key="${key}" value="${esc(alertRules[key])}"><em>${suffix}</em></span></label>`;
@@ -337,6 +365,7 @@ function openAlertRules(){
       ${ruleField('outUrgent','站外ROI 紧急阈值','ROI','0.01')}
       ${ruleField('salesWatch','销售额下滑 关注','%','1')}
       ${ruleField('salesUrgent','销售额下滑 紧急','%','1')}
+      ${ruleField('prodSlideDays','单品连续下滑天数','天','1')}
     </div>
     <div class="rule-note">修改后点击保存，预警中心与店铺总览的工作预警会立即重新计算；规则保存在当前浏览器。</div>
     <div class="ad-foot"><button type="button" class="btn sm" data-alert-rule-close>取消</button><button type="button" class="btn sm primary" data-alert-rule-save>保存并应用</button></div>
@@ -359,6 +388,7 @@ function saveAlertRulesFromModal(){
   if(next.outUrgent>=next.outWatch) next.outUrgent=Math.max(0.01,next.outWatch-0.1);
   next.salesWatch=Math.max(0.1,next.salesWatch);
   if(next.salesUrgent<=next.salesWatch) next.salesUrgent=next.salesWatch+1;
+  next.prodSlideDays=Math.max(2,Math.floor(next.prodSlideDays||2));
   alertRules=next; saveAlertRules(); closeAlertRules(); renderAll(); toast('预警规则已保存并应用');
 }
 function dailyGsvChart(dates, sr){
@@ -401,6 +431,15 @@ function renderOverview(){
   const mtdGsv=mtdDates.reduce((a,d)=>a+tmall(d),0);
   const rate=monTarget?mtdGsv/monTarget:0;
   const gap=rate?(1-rate)*100:0;
+  // 全店费比：店铺日报总成交GSV 为分母；站内总费用 + 站外各渠道折后消耗为分子
+  const feeGsv=mtdDates.reduce((a,d)=>a+num(sr[d]&&sr[d].GSV),0);
+  const feeCost=mtdDates.reduce((a,d)=>{
+    const pr=D.shop_promo[d]||{}, out=D.ch_spend[d]||{};
+    return a+num(pr['站内总费用'])+Object.values(out).reduce((x,y)=>x+num(y.cost),0);
+  },0);
+  const feeTarget=num((OPS_TARGETS[ym]||{}).feeRate);
+  const feeActual=feeGsv?feeCost/feeGsv:0;
+  const feeDiff=feeActual-feeTarget;
   const gsvTrend=mtdDates.map(d=>({d,v:num(sr[d]&&sr[d].GSV)})).filter(x=>x.v>0);
   const gsvPeak=gsvTrend.reduce((a,x)=>Math.max(a,x.v),0);
   const k=[
@@ -457,6 +496,11 @@ function renderOverview(){
         <div class="goal-top"><div><div class="goal-label">本月 GSV 目标</div><div class="goal-value">¥${fmtW(mtdGsv)}<small>/ ¥${fmtW(monTarget)}</small></div></div><span class="goal-chip">截至 ${esc(end.slice(5).replace('-','/'))}</span></div>
         <div class="goal-bar"><i style="width:${Math.min(100,rate*100)}%"></i></div>
         <div class="goal-meta"><span>完成 ${pct(rate)}</span><span>差值 ¥${fmtW(Math.max(0,monTarget-mtdGsv))}</span></div>
+        ${feeTarget?`<div class="goal-fee">
+          <div class="goal-fee-head"><span>全店费比</span><span class="goal-fee-vals"><b>目标 ${pct(feeTarget)}</b><b class="${feeDiff>0?'over':'ok'}">完成 ${pct(feeActual)}</b></span></div>
+          <div class="goal-fee-track"><i class="${feeDiff>0?'over':''}" style="width:${Math.min(100,feeTarget?feeActual/feeTarget*100:0).toFixed(1)}%"></i></div>
+          <div class="goal-fee-note"><span class="${feeDiff>0?'over':'ok'}">${feeDiff>=0?'超目标':'低于目标'} ${Math.abs(feeDiff*100).toFixed(1)}pt · 达成 ${pct(feeTarget?feeActual/feeTarget:0)}</span><span>推广费 ¥${fmtW(feeCost)} / GSV ¥${fmtW(feeGsv)}</span></div>
+        </div>`:''}
         <div class="goal-chart">
           <div class="goal-chart-head"><span>${+ym.slice(5,7)}月总成交GSV每日趋势</span><span>${gsvTrend.length}天 · 日均 ¥${fmtW(gsvTrend.reduce((a,x)=>a+x.v,0)/(gsvTrend.length||1))} · 峰值 ¥${fmtW(gsvPeak)}</span></div>
           ${dailyGsvChart(mtdDates,sr)}
@@ -503,7 +547,7 @@ function renderOverview(){
 }
 /* 运营日报：按用户提供的 12/5 日报模板生成 */
 const OPS_TARGETS={
-  '2026-12':{gsv:10000000,l2:0.213,stationRoi:2.3,out:{
+  '2026-12':{gsv:10000000,l2:0.213,stationRoi:2.3,feeRate:0.39,out:{
     '小红书':{cost:368000,roi:1.90},'B站':{cost:400000,roi:2.00},
     '微博':{cost:550000,roi:1.80},'腾讯UD':{cost:780000,roi:1.85}
   }}
