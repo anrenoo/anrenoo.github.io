@@ -1,6 +1,30 @@
 /* EHD 猫红店铺经营分析 · 直接读取真实数据 */
 'use strict';
 const D = window.__EHD_DATA__ || {shop:{},prod_daily:{},period_data:{},ch_daily:{},targets:{months:{}}};
+
+/* ===== 访问密码：前端简单保护，仅防普通访问；改密码只改这一行 ===== */
+const SITE_PASSWORD='ehd2026';
+function initLock(){
+  const screen=$('#lockScreen'); if(!screen) return;
+  const pwd=$('#lockPwd'), btn=$('#lockBtn'), err=$('#lockErr');
+  let unlocked=false;
+  try{ unlocked=!!(window.sessionStorage&&window.sessionStorage.getItem('ehd_unlock')==='1'); }catch(e){}
+  if(unlocked){ screen.style.display='none'; if(document.body)document.body.classList.remove('locked'); return; }
+  if(document.body)document.body.classList.add('locked');
+  const unlock=()=>{
+    if(pwd&&pwd.value===SITE_PASSWORD){
+      try{ if(window.sessionStorage)window.sessionStorage.setItem('ehd_unlock','1'); }catch(e){}
+      screen.style.display='none';
+      if(document.body)document.body.classList.remove('locked');
+      if(err)err.textContent='';
+    }else{
+      if(err)err.textContent='密码不正确，请重试';
+      if(pwd){ pwd.value=''; if(pwd.focus)pwd.focus(); }
+    }
+  };
+  if(btn)btn.addEventListener('click',unlock);
+  if(pwd)pwd.addEventListener('keydown',e=>{if(e.key==='Enter')unlock();});
+}
 const $ = s=>document.querySelector(s);
 const $$ = s=>Array.from(document.querySelectorAll(s));
 const num = v=>{const n=parseFloat(String(v??'').replace(/[,¥%\s]/g,''));return isFinite(n)?n:0;};
@@ -1209,6 +1233,7 @@ function init(){
   curAnchor=latest;
   BOARDS.forEach(b=>{R[b].gran='day';R[b].anchor=latest;R[b].custom=false;calcRangeFor(R[b]);});
   syncGlobalFrom(R.overview);
+  initLock();
   bind(); renderAll();
 }
 init();
