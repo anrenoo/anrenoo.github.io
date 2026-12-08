@@ -3,7 +3,7 @@
 const D = window.__EHD_DATA__ || {shop:{},prod_daily:{},period_data:{},ch_daily:{},targets:{months:{}}};
 
 /* ===== 访问密码：前端简单保护，仅防普通访问；改密码只改这一行 ===== */
-const SITE_PASSWORD='ehd2026';
+const SITE_PASSWORD='ehd888';
 function initLock(){
   const screen=$('#lockScreen'); if(!screen) return;
   const pwd=$('#lockPwd'), btn=$('#lockBtn'), err=$('#lockErr');
