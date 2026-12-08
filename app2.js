@@ -158,7 +158,13 @@ function productTopAgg(dates,limit,end){
     const mtd=month?Object.keys(daily).filter(d=>d.slice(0,7)===month&&d<=end).sort():[];
     const mtdGsv=mtd.reduce((a,d)=>a+num(daily[d].gsv),0);
     const target=productMonthlyTarget(name,month);
-    out.push({pid:p.pid||'',name,gsv,gmv:sum('tmall'),refund:0,tmall:sum('tmall'),red:sum('red'),station:sum('station'),offstation:sum('offstation'),days:days.length,
+    // 单品推广费率直接取猫红单品日报「推广费率」行（行170），按 GSV 加权汇总；
+    // 若某日缺该字段，回退用「推广费合计」（行169）/ 总成交GSV。
+    const promoFee=sum('promoFee');
+    const weightedRate=days.reduce((a,d)=>a+num(daily[d].promoRate)*num(daily[d].gsv),0);
+    const promoRate=gsv?((weightedRate||promoFee)/gsv):0;
+    out.push({pid:p.pid||'',name,gsv,gmv:sum('tmall'),refund:0,tmall:sum('tmall'),red:sum('red'),station:sum('station'),offstation:sum('offstation'),
+      promoFee,promoRate,days:days.length,
       ym:month,target,mtdGsv,mtdDays:mtd.length,progress:target?mtdGsv/target*100:0});
   });
   out.sort((a,b)=>b.gsv-a.gsv);
@@ -558,11 +564,12 @@ function renderOverview(){
   h+='</div>';
   // 每日明细下方直接展示猫红单品日报 Top10（跟随顶部日期范围）
   const ovTop=productTopAgg(ds,10), ovTopTot=ovTop.reduce((a,x)=>a+x.gsv,0);
-  h+=`<div class="card" style="margin-top:16px"><div class="card-head"><h2>单品业绩 Top10</h2><span class="hint">猫红单品日报 · ${label} · 总成交GSV 降序</span><button class="btn sm" data-go="products">查看单品分析 →</button></div>`;
+  h+=`<div class="card" style="margin-top:16px"><div class="card-head"><h2>单品业绩 Top10</h2><span class="hint">猫红单品日报 · ${label} · 总成交GSV 降序 · 推广费率取原表「推广费率」行</span><button class="btn sm" data-go="products">查看单品分析 →</button></div>`;
   if(ovTop.length){
-    h+='<div class="table-wrap"><table><thead><tr><th>序号</th><th>产品</th><th>总成交GSV</th><th>天猫GSV</th><th>小红书GSV</th><th>占比</th><th>有数天数</th></tr></thead><tbody>';
-    ovTop.forEach((x,i)=>{h+=`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td><b>¥${fmt0(x.gsv)}</b></td><td>¥${fmt0(x.tmall)}</td><td>¥${fmt0(x.red)}</td><td><span class="bar"><i style="width:${ovTopTot?Math.min(100,x.gsv/ovTopTot*100):0}%"></i></span>${pct(ovTopTot?x.gsv/ovTopTot:0)}</td><td>${x.days}</td></tr>`;});
-    h+=`</tbody><tfoot><tr><td colspan="2">Top10 合计</td><td>¥${fmt0(ovTopTot)}</td><td>¥${fmt0(ovTop.reduce((a,x)=>a+x.tmall,0))}</td><td>¥${fmt0(ovTop.reduce((a,x)=>a+x.red,0))}</td><td>100%</td><td>—</td></tr></tfoot></table></div>`;
+    h+='<div class="table-wrap"><table><thead><tr><th>序号</th><th>产品</th><th>总成交GSV</th><th>天猫GSV</th><th>小红书GSV</th><th>单品推广费率</th><th>占比</th><th>有数天数</th></tr></thead><tbody>';
+    ovTop.forEach((x,i)=>{h+=`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td><b>¥${fmt0(x.gsv)}</b></td><td>¥${fmt0(x.tmall)}</td><td>¥${fmt0(x.red)}</td><td>${pct(x.promoRate)}</td><td><span class="bar"><i style="width:${ovTopTot?Math.min(100,x.gsv/ovTopTot*100):0}%"></i></span>${pct(ovTopTot?x.gsv/ovTopTot:0)}</td><td>${x.days}</td></tr>`;});
+    const ovFee=ovTop.reduce((a,x)=>a+x.promoFee,0);
+    h+=`</tbody><tfoot><tr><td colspan="2">Top10 合计</td><td>¥${fmt0(ovTopTot)}</td><td>¥${fmt0(ovTop.reduce((a,x)=>a+x.tmall,0))}</td><td>¥${fmt0(ovTop.reduce((a,x)=>a+x.red,0))}</td><td>${pct(ovTopTot?ovFee/ovTopTot:0)}</td><td>100%</td><td>—</td></tr></tfoot></table></div>`;
   }else h+='<div class="empty">该时间范围没有猫红单品日报数据</div>';
   h+='</div>';
   const al=alertsOf(ds,st);
@@ -735,21 +742,22 @@ function renderProducts(){
   let h=`<div class="note"><b>${rangeLabel(st)}</b> · ${st.start} ~ ${st.end} · 猫红单品日报已合计 <b>${top.length}</b> 个商品（销售前十） · 当前范围 ${ds.length} 天</div>`;
   const targetMonth=(D.product_targets?.months||{})[end.slice(0,7)]||{};
   h+=sourceBar([
-    ['猫红单品日报 · 数字序号产品 sheet','单品业绩 Top10（总成交GSV / 天猫GSV / 小红书GSV，按所选范围自动合计）',allCnt+' 个产品 · 日级'],
+    ['猫红单品日报 · 数字序号产品 sheet','单品业绩 Top10（总成交GSV / 天猫GSV / 小红书GSV / 推广费率，按所选范围自动合计）',allCnt+' 个产品 · 日级'],
     ['目标进度表 · 合计成交行',`${+end.slice(5,7)}月单品月度目标与完成进度（当月1号至所选日期累计）`,Object.keys(targetMonth).length+' 个产品 · 月度目标'],
     ['EHD单品监控 · 单品分表','单品经营明细（按商品ID选择，逐日数据 + 范围汇总）',(D.meta.product_count||0)+' 个商品 · 不汇总']
   ]);
-  h+=`<div class="card"><div class="card-head"><h2>单品业绩 Top10</h2><span class="hint">取数猫红单品日报 · 总成交GSV降序；月度目标取「${+end.slice(5,7)}月目标进度表」合计成交行 · 进度按当月1-${+end.slice(8,10)}日累计</span></div>`;
+  h+=`<div class="card"><div class="card-head"><h2>单品业绩 Top10</h2><span class="hint">取数猫红单品日报 · 总成交GSV降序 · 推广费率取原表「推广费率」行；月度目标取「${+end.slice(5,7)}月目标进度表」合计成交行 · 进度按当月1-${+end.slice(8,10)}日累计</span></div>`;
   if(top.length){
     const targetSum=top.reduce((a,x)=>a+num(x.target),0), mtdSum=top.reduce((a,x)=>a+num(x.mtdGsv),0);
-    h+='<div class="table-wrap"><table class="wide-table"><thead><tr><th>序号</th><th>产品</th><th>总成交GSV</th><th>天猫GSV</th><th>小红书GSV</th><th>月度目标</th><th>月累计GSV</th><th>完成进度</th><th>占比</th><th>有数天数</th></tr></thead><tbody>';
+    h+='<div class="table-wrap"><table class="wide-table"><thead><tr><th>序号</th><th>产品</th><th>总成交GSV</th><th>天猫GSV</th><th>小红书GSV</th><th>单品推广费率</th><th>月度目标</th><th>月累计GSV</th><th>完成进度</th><th>占比</th><th>有数天数</th></tr></thead><tbody>';
     top.forEach((x,i)=>{
       const pr=num(x.target)?num(x.progress):0;
       const cls=pr>=100?'over':(pr>=40?'':(pr>=20?'low':'gap'));
-      h+=`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td><b>¥${fmt0(x.gsv)}</b></td><td>¥${fmt0(x.tmall)}</td><td>¥${fmt0(x.red)}</td><td>${x.target?`¥${fmtW(x.target)}`:'—'}</td><td>${x.target?`¥${fmt0(x.mtdGsv)}`:'—'}</td><td>${x.target?`<div class="target-bar"><div class="target-track"><i class="${cls}" style="width:${Math.max(2,Math.min(100,pr))}%"></i></div><span class="${cls}">${pr.toFixed(1)}%</span></div>`:'—'}</td><td><span class="bar"><i style="width:${topTot?Math.min(100,x.gsv/topTot*100):0}%"></i></span>${pct(topTot?x.gsv/topTot:0)}</td><td>${x.days}</td></tr>`;
+      h+=`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td><b>¥${fmt0(x.gsv)}</b></td><td>¥${fmt0(x.tmall)}</td><td>¥${fmt0(x.red)}</td><td>${pct(x.promoRate)}</td><td>${x.target?`¥${fmtW(x.target)}`:'—'}</td><td>${x.target?`¥${fmt0(x.mtdGsv)}`:'—'}</td><td>${x.target?`<div class="target-bar"><div class="target-track"><i class="${cls}" style="width:${Math.max(2,Math.min(100,pr))}%"></i></div><span class="${cls}">${pr.toFixed(1)}%</span></div>`:'—'}</td><td><span class="bar"><i style="width:${topTot?Math.min(100,x.gsv/topTot*100):0}%"></i></span>${pct(topTot?x.gsv/topTot:0)}</td><td>${x.days}</td></tr>`;
     });
     const totalPr=targetSum?mtdSum/targetSum*100:0;
-    h+=`</tbody><tfoot><tr><td colspan="2">Top10 合计</td><td>¥${fmt0(topTot)}</td><td>¥${fmt0(top.reduce((a,x)=>a+x.tmall,0))}</td><td>¥${fmt0(top.reduce((a,x)=>a+x.red,0))}</td><td>${targetSum?`¥${fmtW(targetSum)}`:'—'}</td><td>${targetSum?`¥${fmt0(mtdSum)}`:'—'}</td><td>${targetSum?totalPr.toFixed(1)+'%':'—'}</td><td>100%</td><td>—</td></tr></tfoot></table></div>`;
+    const totalFee=top.reduce((a,x)=>a+x.promoFee,0);
+    h+=`</tbody><tfoot><tr><td colspan="2">Top10 合计</td><td>¥${fmt0(topTot)}</td><td>¥${fmt0(top.reduce((a,x)=>a+x.tmall,0))}</td><td>¥${fmt0(top.reduce((a,x)=>a+x.red,0))}</td><td>${pct(topTot?totalFee/topTot:0)}</td><td>${targetSum?`¥${fmtW(targetSum)}`:'—'}</td><td>${targetSum?`¥${fmt0(mtdSum)}`:'—'}</td><td>${targetSum?totalPr.toFixed(1)+'%':'—'}</td><td>100%</td><td>—</td></tr></tfoot></table></div>`;
   }else h+='<div class="empty">该时间范围没有猫红单品日报数据</div>';
   h+='</div>';
   // 单品经营明细：来自「EHD单品监控」各单品分表（不汇总），按商品ID选择，跟随时间范围
