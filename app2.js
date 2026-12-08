@@ -463,7 +463,8 @@ function renderOverview(){
   },0);
   const feeTarget=num((OPS_TARGETS[ym]||{}).feeRate);
   const feeActual=feeGsv?feeCost/feeGsv:0;
-  const feeDiff=feeActual-feeTarget;
+  // 费比越低越好：目标 40%，实际低于目标=超额完成，高于目标=未完成
+  const feeDiff=feeTarget-feeActual;
   const gsvTrend=mtdDates.map(d=>({d,v:num(sr[d]&&sr[d].GSV)})).filter(x=>x.v>0);
   const gsvPeak=gsvTrend.reduce((a,x)=>Math.max(a,x.v),0);
   const k=[
@@ -521,9 +522,9 @@ function renderOverview(){
         <div class="goal-bar"><i style="width:${Math.min(100,rate*100)}%"></i></div>
         <div class="goal-meta"><span>完成 ${pct(rate)}</span><span>差值 ¥${fmtW(Math.max(0,monTarget-mtdGsv))}</span></div>
         ${feeTarget?`<div class="goal-fee">
-          <div class="goal-fee-head"><span>全店费比</span><span class="goal-fee-vals"><b>目标 ${pct(feeTarget)}</b><b class="${feeDiff>0?'over':'ok'}">完成 ${pct(feeActual)}</b></span></div>
-          <div class="goal-fee-track"><i class="${feeDiff>0?'over':''}" style="width:${Math.min(100,feeTarget?feeActual/feeTarget*100:0).toFixed(1)}%"></i></div>
-          <div class="goal-fee-note"><span class="${feeDiff>0?'over':'ok'}">${feeDiff>=0?'超目标':'低于目标'} ${Math.abs(feeDiff*100).toFixed(1)}pt · 达成 ${pct(feeTarget?feeActual/feeTarget:0)}</span><span>推广费 ¥${fmtW(feeCost)} / GSV ¥${fmtW(feeGsv)}</span></div>
+          <div class="goal-fee-head"><span>全店费比</span><span class="goal-fee-vals"><b>目标 ${pct(feeTarget)}</b><b class="${feeDiff>=0?'ok':'over'}">完成 ${pct(feeActual)}</b></span></div>
+          <div class="goal-fee-track"><i class="${feeDiff<0?'over':''}" style="width:${Math.min(100,feeTarget?feeActual/feeTarget*100:0).toFixed(1)}%"></i></div>
+          <div class="goal-fee-note"><span class="${feeDiff>=0?'ok':'over'}">${feeDiff>0?'超额完成':feeDiff<0?'未完成':'达标'} ${Math.abs(feeDiff*100).toFixed(1)}pt · 达成 ${pct(feeActual?feeTarget/feeActual:1)}</span><span>推广费 ¥${fmtW(feeCost)} / GSV ¥${fmtW(feeGsv)}</span></div>
         </div>`:''}
         <div class="goal-chart">
           <div class="goal-chart-head"><span>${+ym.slice(5,7)}月总成交GSV每日趋势</span><span>${gsvTrend.length}天 · 日均 ¥${fmtW(gsvTrend.reduce((a,x)=>a+x.v,0)/(gsvTrend.length||1))} · 峰值 ¥${fmtW(gsvPeak)}</span></div>
