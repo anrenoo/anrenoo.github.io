@@ -193,10 +193,15 @@ tfoot td{background:#f7f9fd;font-weight:600;border-top:1px solid var(--line)}
 .bar>i{display:block;height:100%;background:var(--brand);border-radius:3px}
 .bar>i.good{background:var(--down)} .bar>i.bad{background:var(--up)}
 .target-bar{display:flex;align-items:center;gap:7px;min-width:112px;justify-content:flex-end}
-.target-bar>i{display:block;height:5px;min-width:2px;flex:1;background:#8fb0ff;border-radius:5px}
-.target-bar>i.low{background:#e7b06a}
-.target-bar>i.over{background:#7bcbb5}
+.target-track{flex:1;height:5px;background:#eceef3;border-radius:5px;overflow:hidden}
+.target-track>i{display:block;height:100%;border-radius:5px;background:#8fb0ff}
+.target-track>i.low{background:#e7b06a}
+.target-track>i.gap{background:#e05a5a}
+.target-track>i.over{background:#7bcbb5}
 .target-bar>span{font-size:11px;color:var(--txt2);white-space:nowrap;min-width:38px;text-align:right}
+.target-bar>span.low{color:#b47a1f}
+.target-bar>span.gap{color:#d94a4a}
+.target-bar>span.over{color:#1f927b}
 
 /* 单品经营明细：全指标宽表 */
 .wide-table{border-collapse:collapse;font-size:11px;white-space:nowrap;min-width:100%}

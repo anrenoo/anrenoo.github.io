@@ -676,8 +676,8 @@ function renderProducts(){
     h+='<div class="table-wrap"><table class="wide-table"><thead><tr><th>序号</th><th>产品</th><th>总成交GSV</th><th>天猫GSV</th><th>小红书GSV</th><th>月度目标</th><th>月累计GSV</th><th>完成进度</th><th>占比</th><th>有数天数</th></tr></thead><tbody>';
     top.forEach((x,i)=>{
       const pr=num(x.target)?num(x.progress):0;
-      const cls=pr>=100?'over':(pr<15?'low':'');
-      h+=`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td><b>¥${fmt0(x.gsv)}</b></td><td>¥${fmt0(x.tmall)}</td><td>¥${fmt0(x.red)}</td><td>${x.target?`¥${fmtW(x.target)}`:'—'}</td><td>${x.target?`¥${fmt0(x.mtdGsv)}`:'—'}</td><td>${x.target?`<div class="target-bar"><i class="${cls}" style="width:${Math.min(100,pr)}%"></i><span>${pr.toFixed(1)}%</span></div>`:'—'}</td><td><span class="bar"><i style="width:${topTot?Math.min(100,x.gsv/topTot*100):0}%"></i></span>${pct(topTot?x.gsv/topTot:0)}</td><td>${x.days}</td></tr>`;
+      const cls=pr>=100?'over':(pr>=40?'':(pr>=20?'low':'gap'));
+      h+=`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td><b>¥${fmt0(x.gsv)}</b></td><td>¥${fmt0(x.tmall)}</td><td>¥${fmt0(x.red)}</td><td>${x.target?`¥${fmtW(x.target)}`:'—'}</td><td>${x.target?`¥${fmt0(x.mtdGsv)}`:'—'}</td><td>${x.target?`<div class="target-bar"><div class="target-track"><i class="${cls}" style="width:${Math.max(2,Math.min(100,pr))}%"></i></div><span class="${cls}">${pr.toFixed(1)}%</span></div>`:'—'}</td><td><span class="bar"><i style="width:${topTot?Math.min(100,x.gsv/topTot*100):0}%"></i></span>${pct(topTot?x.gsv/topTot:0)}</td><td>${x.days}</td></tr>`;
     });
     const totalPr=targetSum?mtdSum/targetSum*100:0;
     h+=`</tbody><tfoot><tr><td colspan="2">Top10 合计</td><td>¥${fmt0(topTot)}</td><td>¥${fmt0(top.reduce((a,x)=>a+x.tmall,0))}</td><td>¥${fmt0(top.reduce((a,x)=>a+x.red,0))}</td><td>${targetSum?`¥${fmtW(targetSum)}`:'—'}</td><td>${targetSum?`¥${fmt0(mtdSum)}`:'—'}</td><td>${targetSum?totalPr.toFixed(1)+'%':'—'}</td><td>100%</td><td>—</td></tr></tfoot></table></div>`;
