@@ -817,6 +817,11 @@ function renderTraffic(){
   const visitors=s('商品访客'), buyers=s('支付买家数'), adds=s('加购人数'), gmv=s('GMV'), gsv=s('GSV');
   const brandV=s('品牌词访客'), catV=s('品类词访客'), searchV=s('搜索访客');
   const cvr=visitors?buyers/visitors:0, addRate=visitors?adds/visitors:0;
+  // 直通车访客：原表无直接字段，按「直通车费用 / 直通车CPC-平均点击花费」折算点击访客。
+  const ztVisits=d=>{const r=D.shop[d]||{},cpc=num(r['直通车CPC-平均点击花费']);return cpc?num(r['直通车费用'])/cpc:0;};
+  const ztV=ds.reduce((a,d)=>a+ztVisits(d),0);
+  const searchCvr=searchV?ds.reduce((a,d)=>{const r=D.shop[d]||{};return a+num(r['搜索转化'])*num(r['搜索访客']);},0)/searchV:0;
+  const ztCvr=ztV?ds.reduce((a,d)=>a+num((D.shop[d]||{})['直通车CVR-点击转化率'])*ztVisits(d),0)/ztV:0;
   const kpi=(label,value,foot)=>`<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-foot">${foot}</div></div>`;
   let h=`<div class="note"><b>${rangeLabel(st)}</b> · ${st.start||'—'} ~ ${st.end||'—'} · 数据取自「EHD打品监控表」第一张表「店铺总体」 · 当前范围 ${ds.length} 天</div>`;
   h+=sourceBar([
@@ -832,16 +837,30 @@ function renderTraffic(){
   h+=kpi('搜索成交',`¥${fmtW(s('搜索成交'))}`,`UV价值 ${visitors?(gsv/visitors).toFixed(2):'—'}`);
   h+=kpi('客单价',buyers?(gmv/buyers).toFixed(2):'—',`GSV ¥${fmtW(gsv)}`);
   h+='</div></div>';
-  const cols=['商品访客','支付买家数','支付转化率','加购人数','品牌词访客','品牌词成交','品类词访客','品类成交','搜索访客','搜索成交','UV价值','客单价'];
-  h+='<div class="card" style="margin-top:16px"><div class="card-head"><h2>流量日明细</h2><span class="hint">店铺总体日级数据 · 跟随顶部时间范围'+(ds.length>31?' · 显示最近 31 天':'')+'</span></div>';
+  h+='<div class="card" style="margin-top:16px"><div class="card-head"><h2>重点流量转化</h2><span class="hint">搜索支付转化率取店铺总体「搜索转化」；直通车访客按「直通车费用 / 直通车CPC」折算，点击转化率取原表「直通车CVR-点击转化率」</span></div><div class="grid grid-4">';
+  h+=kpi('搜索访客',fmt0(searchV),`支付转化率 ${pct(searchCvr)}`);
+  h+=kpi('搜索支付转化率',pct(searchCvr),`搜索访客 ${fmt0(searchV)}`);
+  h+=kpi('直通车访客',fmt0(ztV),`点击转化率 ${pct(ztCvr)}`);
+  h+=kpi('直通车点击转化率',pct(ztCvr),`折算访客 ${fmt0(ztV)}`);
+  h+='</div></div>';
+  const cols=['商品访客','支付买家数','支付转化率','加购人数','搜索访客','搜索支付转化率','直通车访客','直通车点击转化率','品牌词访客','品牌词成交','品类词访客','品类成交','搜索成交','UV价值','客单价'];
+  h+='<div class="card" style="margin-top:16px"><div class="card-head"><h2>流量日明细</h2><span class="hint">店铺总体日级数据 · 含搜索支付转化率与直通车点击转化率 · 跟随顶部时间范围'+(ds.length>31?' · 显示最近 31 天':'')+'</span></div>';
   if(ds.length){
     h+='<div class="table-wrap"><table class="wide-table"><thead><tr><th>日期</th>'+cols.map(k=>`<th>${esc(k)}</th>`).join('')+'</tr></thead><tbody>';
     ds.slice().reverse().slice(0,31).forEach(d=>{
       const r=D.shop[d]||{};
-      h+=`<tr><td>${d}</td>`+cols.map(k=>`<td>${fmtMetric(k,r[k])}</td>`).join('')+'</tr>';
+      h+=`<tr><td>${d}</td>`+cols.map(k=>{
+        if(k==='搜索支付转化率') return `<td>${pct(num(r['搜索转化']))}</td>`;
+        if(k==='直通车访客') return `<td>${fmt0(ztVisits(d))}</td>`;
+        if(k==='直通车点击转化率') return `<td>${pct(num(r['直通车CVR-点击转化率']))}</td>`;
+        return `<td>${fmtMetric(k,r[k])}</td>`;
+      }).join('')+'</tr>';
     });
     h+='</tbody><tfoot><tr><td>范围合计 / 均值</td>'+cols.map(k=>{
       if(k==='支付转化率') return `<td>${pct(cvr)}</td>`;
+      if(k==='搜索支付转化率') return `<td>${pct(searchCvr)}</td>`;
+      if(k==='直通车访客') return `<td>${fmt0(ztV)}</td>`;
+      if(k==='直通车点击转化率') return `<td>${pct(ztCvr)}</td>`;
       if(k==='UV价值') return `<td>${visitors?(gsv/visitors).toFixed(2):'—'}</td>`;
       if(k==='客单价') return `<td>${buyers?(gmv/buyers).toFixed(2):'—'}</td>`;
       return `<td>${fmtMetric(k,s(k))}</td>`;
