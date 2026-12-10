@@ -491,19 +491,30 @@ function renderOverview(){
   if(monTarget){
     const opsOut=(OPS_TARGETS[ym]||{}).out||{}, chKey={'小红书':'小红书','B站':'B站','微博':'微博','腾讯UD':'腾讯'};
     const chDates=Object.keys(D.ch_spend||{}).filter(d=>d.slice(0,7)===ym&&d<=end).sort();
+    // 整月时间进度：截至最新有消耗数据的日期已过天数 / 当月自然天数（如 12/8 → 8/31）
+    // 月视图 end 可能是 12/31，不能用它算时间进度，否则永远 100%
+    const monthDays=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();
+    const asOf=chDates.length?chDates[chDates.length-1]:end;
+    const elapsed=Math.min(monthDays,Math.max(1,+asOf.slice(8,10)||monthDays));
+    const timePct=monthDays?elapsed/monthDays*100:0;
     const chCards=Object.entries(opsOut).map(([name,cfg])=>{
       const key=chKey[name]||name;
       let cost=0,gsv=0;
       chDates.forEach(d=>{const r=(D.ch_spend[d]||{})[key];if(r){cost+=num(r.cost);gsv+=num(r.gsv);}});
       const targetCost=num(cfg.cost), targetRoi=num(cfg.roi);
       const roi=cost?gsv/cost:0;
-      const costPct=targetCost?cost/targetCost*100:0, roiPct=targetRoi?roi/targetRoi*100:0;
-      const costBar=Math.max(0,Math.min(100,costPct)).toFixed(1), roiBar=Math.max(0,Math.min(100,roiPct)).toFixed(1);
-      const remain=Math.max(0,targetCost-cost), remainPct=Math.max(0,100-costPct), roiDiff=roi-targetRoi, low=roi<targetRoi;
+      const costPct=targetCost?cost/targetCost*100:0, low=roi<targetRoi;
+      const costBar=Math.max(0,Math.min(100,costPct)).toFixed(1);
+      const remain=Math.max(0,targetCost-cost), remainPct=Math.max(0,100-costPct);
+      // 按当前日均消耗推算月底消耗，判断是否能在整月内达成目标
+      const projected=timePct?cost/(timePct/100):0;
+      const pace=targetCost?projected/targetCost:0;
+      const paceState=pace>=1?'ok':(pace>=0.9?'warn':'bad');
+      const paceLabel=paceState==='ok'?'预计可达成':(paceState==='warn'?'接近目标':'进度偏慢');
       return `<div class="channel-item">
         <div class="channel-top">
           <div class="channel-name">${esc(name)}</div>
-          <span class="channel-status ${low?'warn':'ok'}">${low?'ROI未达标':'ROI达标'}</span>
+          <span class="channel-status ${paceState}">${paceLabel}</span>
         </div>
         <div class="channel-value-row">
           <div class="channel-value"><span>当前折后消耗</span><b>¥${fmtW(cost)}</b></div>
@@ -512,14 +523,13 @@ function renderOverview(){
         <div class="channel-metrics">
           <div><span>消耗目标</span><b>¥${fmtW(targetCost)}</b></div>
           <div><span>消耗进度</span><b>${costPct.toFixed(0)}%</b></div>
-          <div><span>ROI目标</span><b>${targetRoi.toFixed(2)}</b></div>
-          <div><span>ROI进度</span><b class="${low?'up':'down'}">${roiPct.toFixed(0)}%</b></div>
+          <div><span>月度时间进度</span><b>${timePct.toFixed(0)}%</b></div>
+          <div><span>月底预计消耗</span><b>¥${fmtW(projected)}</b></div>
         </div>
         <div class="channel-progress">
-          <div class="channel-progress-row"><div class="channel-bar cost"><i style="width:${costBar}%"></i></div><span>消耗 ${costPct.toFixed(0)}%</span></div>
-          <div class="channel-progress-row"><div class="channel-bar roi ${low?'low':''}"><i style="width:${roiBar}%"></i></div><span>ROI ${roiPct.toFixed(0)}%</span></div>
+          <div class="channel-progress-row"><div class="channel-bar pace ${paceState}"><i style="width:${costBar}%"></i><em style="left:${Math.max(0,Math.min(100,timePct)).toFixed(1)}%" title="时间进度 ${timePct.toFixed(0)}%"></em></div><span>消耗 ${costPct.toFixed(0)}%</span></div>
         </div>
-        <div class="channel-foot"><span>剩余 ¥${fmtW(remain)}（${remainPct.toFixed(0)}%）</span><span>ROI目标差值 <b class="${low?'up':'down'}">${roiDiff>=0?'+':''}${roiDiff.toFixed(2)}</b></span></div>
+        <div class="channel-foot"><span>剩余 ¥${fmtW(remain)}（${remainPct.toFixed(0)}%）</span><span class="pace-${paceState}">时间已过 ${timePct.toFixed(0)}% · ${paceLabel}</span></div>
       </div>`;
     }).join('');
     h+=`<div class="hero-grid">
@@ -537,7 +547,7 @@ function renderOverview(){
           ${dailyGsvChart(mtdDates,sr)}
         </div>
       </div>
-      <div class="channel-card"><div class="channel-head"><h2>站外渠道进度</h2><span class="hint">折后消耗 · ROI 达成</span></div><div class="channel-grid">${chCards||'<div class="empty">当前月未配置站外目标</div>'}</div></div>
+      <div class="channel-card"><div class="channel-head"><h2>站外渠道进度</h2><span class="hint">折后消耗 · 整月时间进度达成</span></div><div class="channel-grid">${chCards||'<div class="empty">当前月未配置站外目标</div>'}</div></div>
     </div>`;
   }
   h+='<div class="grid grid-4">'+k.map(x=>`<div class="kpi ${x[3]}">${x[4]?`<span class="kpi-src">${x[4]}</span>`:''}<div class="kpi-label">${x[0]}</div><div class="kpi-value">${x[1]}</div><div class="kpi-foot">${x[2]}</div></div>`).join('')+'</div>';
