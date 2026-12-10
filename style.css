@@ -358,9 +358,5 @@ tfoot td{background:#f7f9fd;font-weight:600;border-top:1px solid var(--line)}
 .lock-note{font-size:10.5px;color:var(--muted);line-height:1.6;margin-top:12px}
 body.locked .app{filter:blur(8px);user-select:none;pointer-events:none}
 
-/* 全局指标卡：名称在上、数值在下，统一居中显示 */
+/* 指标卡名称在上、数值在下并居中（目标卡与站外渠道卡保持原布局） */
 .kpi-label,.kpi-value,.kpi-foot{text-align:center}
-.channel-value,.channel-value.right{text-align:center;flex:1}
-.channel-metrics>div{flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
-.goal-card .goal-top>div:first-child{flex:1;text-align:center}
-.channel-foot{justify-content:center;text-align:center}
