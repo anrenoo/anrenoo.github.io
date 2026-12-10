@@ -239,6 +239,8 @@ tfoot td{background:#f7f9fd;font-weight:600;border-top:1px solid var(--line)}
 .wide-table td:first-child,.wide-table th:first-child{position:sticky;left:0;background:#fff;text-align:left;z-index:1}
 .wide-table thead tr:first-child th:first-child{background:var(--brand-soft);z-index:2}
 .wide-table tbody tr:hover td{background:#fafbfe}
+.wide-table.flow-table th,.wide-table.flow-table td{text-align:left}
+.wide-table.flow-table thead th{text-align:left}
 
 /* alerts */
 .alert-item{display:flex;gap:12px;padding:12px 14px;border:1px solid var(--line2);border-left-width:3px;border-radius:10px;margin-bottom:9px;background:#fff}

@@ -865,20 +865,22 @@ function renderTraffic(){
   h+=kpi('直通车访客',fmt0(ztV),`点击转化率 ${pct(ztCvr)}`);
   h+=kpi('直通车点击转化率',pct(ztCvr),`折算访客 ${fmt0(ztV)}`);
   h+='</div></div>';
+  // 支付人数：原表有值就用原表；没有（空 / 0）则用访客(点击) × 转化率推算
+  const payersOf=(explicit,visits,cvr)=>{const v=num(explicit);return v>0?v:visits*cvr;};
   const channels=[
-    ['手淘推荐',s('手淘推荐访客'),s('手淘推荐成交'),s('手淘推荐支付人数'),rateW('手淘推荐转化','手淘推荐访客'),'原表「手淘推荐转化」'],
-    ['搜索',searchV,s('搜索成交'),s('搜索支付人数'),rateW('搜索转化','搜索访客'),'原表「搜索转化」'],
-    ['品牌词',brandV,s('品牌词成交'),s('品牌词支付人数'),rateW('品牌词转化','品牌词访客'),'原表「品牌词转化」'],
-    ['品类词',catV,s('品类成交'),s('品类词支付人数'),rateW('品类转化','品类词访客'),'原表「品类转化」'],
-    ['直通车',ztV,s('直通车总成交'),null,ztCvr,'费用÷CPC折算访客；原表「CVR-点击转化率」'],
-    ['引力魔方',paidClicks('引力费用','引力CPC'),s('引力成交'),null,paidCvr('引力费用','引力CPC','引力CVR'),'费用÷CPC折算访客；原表「引力CVR」'],
-    ['全站',paidClicks('全站费用','全站CPC'),s('全站成交'),null,paidCvr('全站费用','全站CPC','全站CVR'),'费用÷CPC折算访客；原表「全站CVR」'],
-    ['超级短视频',paidClicks('超级短视频费用','超级短视频CPC'),s('超级短视频成交'),null,paidCvr('超级短视频费用','超级短视频CPC','超级短视频CVR'),'费用÷CPC折算访客；原表「CVR」'],
-    ['店铺直达',paidClicks('店铺直达费用','店铺直达CPC'),s('店铺直达成交'),null,paidCvr('店铺直达费用','店铺直达CPC','店铺直达CVR'),'费用÷CPC折算访客；原表「CVR」']
+    ['手淘推荐',s('手淘推荐访客'),s('手淘推荐成交'),payersOf(s('手淘推荐支付人数'),s('手淘推荐访客'),rateW('手淘推荐转化','手淘推荐访客')),rateW('手淘推荐转化','手淘推荐访客'),'原表「手淘推荐转化」'],
+    ['搜索',searchV,s('搜索成交'),payersOf(s('搜索支付人数'),searchV,rateW('搜索转化','搜索访客')),rateW('搜索转化','搜索访客'),'原表「搜索转化」'],
+    ['品牌词',brandV,s('品牌词成交'),payersOf(s('品牌词支付人数'),brandV,rateW('品牌词转化','品牌词访客')),rateW('品牌词转化','品牌词访客'),'原表「品牌词转化」'],
+    ['品类词',catV,s('品类成交'),payersOf(s('品类词支付人数'),catV,rateW('品类转化','品类词访客')),rateW('品类转化','品类词访客'),'原表「品类转化」'],
+    ['直通车',ztV,s('直通车总成交'),payersOf(0,ztV,ztCvr),ztCvr,'费用÷CPC折算访客；原表「CVR-点击转化率」'],
+    ['引力魔方',paidClicks('引力费用','引力CPC'),s('引力成交'),payersOf(0,paidClicks('引力费用','引力CPC'),paidCvr('引力费用','引力CPC','引力CVR')),paidCvr('引力费用','引力CPC','引力CVR'),'费用÷CPC折算访客；原表「引力CVR」'],
+    ['全站',paidClicks('全站费用','全站CPC'),s('全站成交'),payersOf(0,paidClicks('全站费用','全站CPC'),paidCvr('全站费用','全站CPC','全站CVR')),paidCvr('全站费用','全站CPC','全站CVR'),'费用÷CPC折算访客；原表「全站CVR」'],
+    ['超级短视频',paidClicks('超级短视频费用','超级短视频CPC'),s('超级短视频成交'),payersOf(0,paidClicks('超级短视频费用','超级短视频CPC'),paidCvr('超级短视频费用','超级短视频CPC','超级短视频CVR')),paidCvr('超级短视频费用','超级短视频CPC','超级短视频CVR'),'费用÷CPC折算访客；原表「CVR」'],
+    ['店铺直达',paidClicks('店铺直达费用','店铺直达CPC'),s('店铺直达成交'),payersOf(0,paidClicks('店铺直达费用','店铺直达CPC'),paidCvr('店铺直达费用','店铺直达CPC','店铺直达CVR')),paidCvr('店铺直达费用','店铺直达CPC','店铺直达CVR'),'费用÷CPC折算访客；原表「CVR」']
   ];
-  h+='<div class="card" style="margin-top:16px"><div class="card-head"><h2>各流量转化汇总</h2><span class="hint">全部渠道访客 / 成交 / 支付人数 / 转化率均取店铺总体原表；付费渠道访客按费用÷CPC折算</span></div>';
-  h+='<div class="table-wrap"><table class="wide-table"><thead><tr><th>渠道</th><th>访客 / 点击</th><th>成交</th><th>支付人数</th><th>转化率 / CVR</th><th>口径</th></tr></thead><tbody>';
-  channels.forEach(c=>{h+=`<tr><td><b>${esc(c[0])}</b></td><td>${fmt0(c[1])}</td><td>${fmtMetric('成交',c[2])}</td><td>${c[3]==null?'—':fmt0(c[3])}</td><td><b>${pct(c[4])}</b></td><td>${esc(c[5])}</td></tr>`;});
+  h+='<div class="card" style="margin-top:16px"><div class="card-head"><h2>各流量转化汇总</h2><span class="hint">全部渠道访客 / 成交 / 转化率取店铺总体原表；付费渠道访客按费用÷CPC折算；支付人数优先取原表，缺失时按访客(点击)×转化率推算</span></div>';
+  h+='<div class="table-wrap"><table class="wide-table flow-table"><thead><tr><th>渠道</th><th>访客 / 点击</th><th>成交</th><th>支付人数</th><th>转化率 / CVR</th><th>口径</th></tr></thead><tbody>';
+  channels.forEach(c=>{h+=`<tr><td><b>${esc(c[0])}</b></td><td>${fmt0(c[1])}</td><td>${fmtMetric('成交',c[2])}</td><td>${fmt0(c[3])}</td><td><b>${pct(c[4])}</b></td><td>${esc(c[5])}</td></tr>`;});
   h+='</tbody></table></div></div>';
   const cols=['商品访客','支付买家数','支付转化率','加购人数','加购率','收藏人数','收藏率','跳出率','停留时间','手淘推荐访客','手淘推荐成交','手淘推荐支付人数','手淘推荐转化','搜索访客','搜索成交','搜索支付人数','搜索转化','搜索支付转化率','手淘搜索加购人数','品牌词访客','品牌词成交','品牌词支付人数','品牌词转化','品类词访客','品类成交','品类词支付人数','品类转化','直通车访客','直通车费用','直通车总成交','直通车CPC-平均点击花费','直通车CVR-点击转化率','直通车点击转化率','直通车ROI','引力费用','引力成交','引力ROI','引力CPC','引力CVR','全站费用','全站成交','全站ROI','全站CPC','全站CVR','超级短视频费用','超级短视频成交','超级短视频ROI','超级短视频CPC','超级短视频CVR','店铺直达费用','店铺直达成交','店铺直达ROI','店铺直达CPC','店铺直达CVR','UV价值','客单价'];
   h+='<div class="card" style="margin-top:16px"><div class="card-head"><h2>流量日明细</h2><span class="hint">店铺总体日级数据 · 含全部流量指标与各渠道转化率 · 跟随顶部时间范围'+(ds.length>31?' · 显示最近 31 天':'')+'</span></div>';
