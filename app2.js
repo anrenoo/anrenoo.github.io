@@ -34,7 +34,7 @@ const fmtW = n=>{const v=num(n);return Math.abs(v)>=10000?(v/10000).toFixed(1)+'
 const pct = v=>isFinite(v)?(num(v)*100).toFixed(1)+'%':'—';
 const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sortedDates = obj=>Object.keys(obj||{}).sort();
-let curPage='overview', curReport='daily', curProduct='', productSearch='', prodDaySel='', prodDayDate='', prodDayText='', reportText='', focusAlertId='';
+let curPage='overview', curReport='daily', curProduct='', productSearch='', prodDaySel='', prodDaySearch='', prodDayDate='', prodDayText='', reportText='', focusAlertId='';
 let alertIndex={};
 const DEFAULT_ALERT_RULES={stationWatch:2.2,stationUrgent:1.9,outWatch:1.9,outUrgent:1.6,salesWatch:10,salesUrgent:15,prodSlideDays:2};
 function loadAlertRules(){
@@ -826,23 +826,30 @@ function renderProducts(){
   h+='</div>';
   // 单品日报：文案版，按单品 + 日期查看
   const dayPids=pids.filter(pid=>Object.keys((prods[pid]||{}).daily||{}).length);
+  const dsq=String(prodDaySearch||'').trim().toLowerCase();
+  const dayMatch=pid=>{const p=prods[pid]||{};return !dsq||String(p.name||'').toLowerCase().includes(dsq)||String(p.id||pid).toLowerCase().includes(dsq);};
+  const shownDayPids=dayPids.filter(dayMatch);
   if(!dayPids.includes(prodDaySel)) prodDaySel=dayPids[0]||'';
+  if(dsq&&shownDayPids.length&&!shownDayPids.includes(prodDaySel)) prodDaySel=shownDayPids[0];
   const dayProd=prods[prodDaySel], dayDates=sortedDates((dayProd||{}).daily||{});
   if(!dayDates.includes(prodDayDate)) prodDayDate=dayDates.includes(curAnchor)?curAnchor:(dayDates[dayDates.length-1]||curAnchor);
   const dayDoc=prodDayDoc(prodDaySel,prodDayDate);
   prodDayText=dayDoc?dayDoc.text:'';
   h+='<div class="card" style="margin-top:16px"><div class="card-head"><h2>单品日报</h2><span class="hint">文案版 · 最新数据日 vs 前一天 · 数值取自「EHD单品监控」单品分表</span><span class="spacer"></span><button class="btn sm" id="prodDayCopy">⧉ 复制日报文案</button></div>';
-  h+='<div class="toolbar" style="margin-bottom:12px"><span class="hint">选择单品</span><select id="prodDaySel" class="select">';
-  dayPids.forEach(pid=>{h+=`<option value="${pid}" ${pid===prodDaySel?'selected':''}>${esc(prods[pid].name)} · ID ${esc(pid)}</option>`;});
-  h+=`</select><span class="hint">日期</span><input type="date" id="prodDayDate" class="input" value="${esc(prodDayDate)}"><span class="spacer"></span><span class="hint">${dayDates.length} 天有数据</span></div>`;
+  h+=`<div class="toolbar" style="margin-bottom:12px"><span class="hint">选择单品</span>`;
+  h+=`<input id="prodDaySearch" class="input product-search" type="text" value="${esc(prodDaySearch||'')}" placeholder="搜索商品名称或 ID…" autocomplete="off">`;
+  h+=`<select id="prodDaySel" class="select">`;
+  dayPids.forEach(pid=>{const p=prods[pid];h+=`<option value="${pid}" data-name="${esc(p.name||'')}" data-id="${esc(p.id||pid)}" ${dayMatch(pid)?'':'hidden disabled'} ${pid===prodDaySel?'selected':''}>${esc(p.name)} · ID ${esc(pid)}</option>`;});
+  h+=`</select><span class="hint">日期</span><input type="date" id="prodDayDate" class="input" value="${esc(prodDayDate)}"><span class="spacer"></span><span class="hint" id="prodDaySearchInfo">${dsq?`匹配 ${shownDayPids.length} 个商品 · `:''}${dayDates.length} 天有数据</span></div>`;
   h+=`<div class="rp-doc" id="prodDayDoc">${dayDoc?dayDoc.html:'<div class="empty">该单品该日暂无数据，换一个日期或单品试试。</div>'}</div></div>`;
   $('#page-products').innerHTML=h;
 }
-/* 单品搜索：只过滤下拉选项，不整页重渲染，保持输入框焦点 */
-function applyProductFilter(value){
-  productSearch=String(value||'');
-  const sq=productSearch.trim().toLowerCase();
-  const sel=$('#productPick');
+/* 商品搜索：只过滤下拉选项，不整页重渲染，保持输入框焦点。which='prodDay' 作用于单品日报，否则单品经营明细 */
+function applyProductFilter(value,which){
+  const isDay=which==='prodDay';
+  if(isDay) prodDaySearch=String(value||''); else productSearch=String(value||'');
+  const sq=(isDay?prodDaySearch:productSearch).trim().toLowerCase();
+  const sel=$(isDay?'#prodDaySel':'#productPick');
   let shown=0, firstMatch=null;
   if(sel&&sel.options){
     Array.from(sel.options).forEach(o=>{
@@ -854,7 +861,7 @@ function applyProductFilter(value){
       if(hit){shown++;if(!firstMatch)firstMatch=o;}
     });
   }
-  const info=$('#productSearchInfo');
+  const info=$(isDay?'#prodDaySearchInfo':'#productSearchInfo');
   if(info){
     const base=info.dataset.base||(()=>{const t=info.textContent||'';info.dataset.base=t.replace(/^匹配 \d+ 个商品 · /,'');return info.dataset.base;})();
     info.textContent=(sq?`匹配 ${shown} 个商品 · `: '')+base;
@@ -1336,12 +1343,18 @@ function bind(){
   });
   document.addEventListener('input',e=>{
     if(e.target.id==='productSearch'){applyProductFilter(e.target.value);return;}
+    if(e.target.id==='prodDaySearch'){applyProductFilter(e.target.value,'prodDay');return;}
   });
   document.addEventListener('keydown',e=>{
-    if(e.target.id==='productSearch'&&e.key==='Enter'){
-      const sel=$('#productPick');
+    if((e.target.id==='productSearch'||e.target.id==='prodDaySearch')&&e.key==='Enter'){
+      const isDay=e.target.id==='prodDaySearch';
+      const sel=$(isDay?'#prodDaySel':'#productPick');
       const first=sel&&Array.from(sel.options||[]).find(o=>!o.hidden&&!o.disabled);
-      if(first){curProduct=first.value;if(sel)sel.value=first.value;renderProducts();}
+      if(first){
+        if(isDay){prodDaySel=first.value;prodDayDate='';}else curProduct=first.value;
+        if(sel)sel.value=first.value;
+        renderProducts();
+      }
     }
   });
   document.addEventListener('change',e=>{
