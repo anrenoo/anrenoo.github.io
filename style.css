@@ -72,6 +72,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .dp-cell.out{color:#cbd1dc;background:transparent;cursor:default}
 .dp-cell.in-range{background:#cfe0ff;color:#2f62d8;font-weight:600}
 .dp-cell.active{background:var(--brand);color:#fff;font-weight:700}
+.dp-cell.future,.dp-month.future{color:#cbd1dc;background:#eef0f4;opacity:.7;cursor:not-allowed;text-decoration:line-through}
+.dp-cell.future:hover,.dp-month.future:hover{background:#eef0f4}
 .dp-months[hidden],.dp-week[hidden],.dp-grid[hidden]{display:none}
 .dp-months{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
 .dp-month{border:1px solid var(--line);background:#fff;border-radius:9px;height:42px;font-size:13px;color:#3d4657;cursor:pointer}

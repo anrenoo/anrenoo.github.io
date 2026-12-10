@@ -81,6 +81,7 @@ function months(){
 }
 function fmtDate(dt){ return dt.getFullYear()+'-'+pad2(dt.getMonth()+1)+'-'+pad2(dt.getDate()); }
 function pad2(n){ return String(n).padStart(2,'0'); }
+function todayStr(){ return fmtDate(new Date()); }   // 当天日期：日期选择器以此为上界，未来日期不可选
 function addDays(ds,n){ const d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+n); return fmtDate(d); }
 function weekStart(ds){ const d=new Date(ds+'T00:00:00'); const w=(d.getDay()+6)%7; return addDays(ds,-w); }
 function clampDate(ds){
@@ -1173,9 +1174,12 @@ function renderDatePop(){
   if(grid) grid.hidden=isMonth;
   if(months) months.hidden=!isMonth;
   if(isMonth){
+    const curYm=todayStr().slice(0,7);
     if(months) months.innerHTML=Array.from({length:12},(_,i)=>{
-      const m=i+1, active=!!dpStart&&dpStart.slice(0,7)===ymdFrom(dpYear,m,1).slice(0,7);
-      return `<button type="button" class="dp-month${active?' active':''}" data-month="${m}">${m}月</button>`;
+      const m=i+1, ym=dpYear+'-'+pad2(m);
+      const active=!!dpStart&&dpStart.slice(0,7)===ymdFrom(dpYear,m,1).slice(0,7);
+      const future=ym>curYm;
+      return `<button type="button" class="dp-month${active?' active':''}${future?' future':''}" data-month="${m}"${future?' disabled':''}>${m}月</button>`;
     }).join('');
   }else{
     const firstDow=(new Date(dpYear,dpMonth-1,1).getDay()+6)%7;
@@ -1186,24 +1190,30 @@ function renderDatePop(){
     for(let d=1;d<=days;d++) cells.push({ds:ymdFrom(dpYear,dpMonth,d),day:d,out:false});
     let next=1;
     while(cells.length<42) cells.push({ds:ymdFrom(dpYear,dpMonth+1,next),day:next++,out:true});
+    const today=todayStr();
     if(grid) grid.innerHTML=cells.map(c=>{
       const cls=['dp-cell'];
       if(c.out) cls.push('out');
+      const future=c.ds>today;
+      if(future) cls.push('future');
       if(dpStart&&dpEnd&&c.ds>dpStart&&c.ds<=dpEnd) cls.push('in-range');
       if(c.ds===dpStart) cls.push('active');
-      return `<button type="button" class="${cls.join(' ')}" data-date="${c.ds}">${c.day}</button>`;
+      return `<button type="button" class="${cls.join(' ')}" data-date="${c.ds}"${future?' disabled':''}>${c.day}</button>`;
     }).join('');
   }
   positionDatePop();
 }
 function pickMonth(m){
   if(!m) return;
+  const ym=dpYear+'-'+pad2(m);
+  if(ym>todayStr().slice(0,7)) return; // 未来月份不可选
   dpMonth=m; dpStart=ymdFrom(dpYear,m,1); dpEnd=fmtDate(new Date(dpYear,m,0)); dpPicking=false;
   applyDatePop(true,false);
   renderDatePop();
 }
 function pickDate(ds){
   if(!ds) return;
+  if(ds>todayStr()) return; // 未来日期不可选（今天及之前可选）
   if(dpGran==='day'){
     if(!dpPicking){
       dpStart=ds; dpEnd=ds; dpPicking=true;
