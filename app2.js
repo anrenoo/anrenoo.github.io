@@ -704,7 +704,7 @@ function opsReportDoc(kind,end){
     lines.push(`${name}：本月总消耗：${fmtW(cc)}；折后总ROI：${(gg/(cc||1)).toFixed(2)}`);
   });
   lines.push(`站内本月总消耗 ${fmtW(stCost)}；总投产 ${(stDeal/(stCost||1)).toFixed(2)}`);
-  lines.push(`${day}月汇总推广费率：${pct(totalGsv?totalCost/totalGsv:0)}`);
+  lines.push(`${lastLabel}汇总推广费率：${pct(totalGsv?totalCost/totalGsv:0)}`);
   const kindName={daily:'日报',weekly:'周报',monthly:'月报'}[kind]||'日报';
   const title=`【${kind==='daily'?`${+ym.slice(5,7)}月${day}日`:kind==='weekly'?`${ws}~${end}`:`${+ym.slice(0,4)}年${+ym.slice(5,7)}月`}】猫红运营${kindName}`;
   const sub=`${label} · 数据截至 ${end} · 来源：店铺日报（GSV/L2/站内站外）/ 单品监控（搜索词）`;
