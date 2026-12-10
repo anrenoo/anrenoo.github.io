@@ -458,7 +458,8 @@ function renderOverview(){
   const stationRoi=shopGsv?roiNum/shopGsv:0;
   // 目标完成进度：自动汇总当月1号 ~ 所选日期末（如选12/6 则汇总12/1-12/6）
   const mtdDates=Object.keys(sr).filter(d=>d.slice(0,7)===ym&&d<=end).sort();
-  const mtdGsv=mtdDates.reduce((a,d)=>a+tmall(d),0);
+  // 目标完成值统一用店铺日报「总成交GSV」，不再用天猫GSV
+  const mtdGsv=mtdDates.reduce((a,d)=>a+num(sr[d]&&sr[d].GSV),0);
   const rate=monTarget?mtdGsv/monTarget:0;
   const gap=rate?(1-rate)*100:0;
   // 全店费比：店铺日报总成交GSV 为分母；站内总费用 + 站外各渠道折后消耗为分子
