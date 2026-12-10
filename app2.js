@@ -34,7 +34,7 @@ const fmtW = n=>{const v=num(n);return Math.abs(v)>=10000?(v/10000).toFixed(1)+'
 const pct = v=>isFinite(v)?(num(v)*100).toFixed(1)+'%':'—';
 const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sortedDates = obj=>Object.keys(obj||{}).sort();
-let curPage='overview', curReport='daily', curProduct='', prodDaySel='', prodDayDate='', prodDayText='', reportText='', focusAlertId='';
+let curPage='overview', curReport='daily', curProduct='', productSearch='', prodDaySel='', prodDayDate='', prodDayText='', reportText='', focusAlertId='';
 let alertIndex={};
 const DEFAULT_ALERT_RULES={stationWatch:2.2,stationUrgent:1.9,outWatch:1.9,outUrgent:1.6,salesWatch:10,salesUrgent:15,prodSlideDays:2};
 function loadAlertRules(){
@@ -783,14 +783,20 @@ function renderProducts(){
   // 单品经营明细：来自「EHD单品监控」各单品分表（不汇总），按商品ID选择，跟随时间范围
   const prods=D.products||{};
   const pids=Object.keys(prods);
+  const sq=String(productSearch||'').trim().toLowerCase();
+  const matchPid=pid=>{const p=prods[pid]||{};return !sq||String(p.name||'').toLowerCase().includes(sq)||String(p.id||pid).toLowerCase().includes(sq);};
+  const shownPids=pids.filter(matchPid);
   if(!pids.includes(curProduct)) curProduct=pids[0]||'';
+  if(sq&&shownPids.length&&!shownPids.includes(curProduct)) curProduct=shownPids[0];
   const sel=prods[curProduct]||{name:'—',id:''};
   const daily=sel.daily||{};
   const pds2=ds.filter(d=>daily[d]);
   h+=`<div class="card"><div class="card-head"><h2>单品经营明细</h2><span class="hint">数据来自「EHD单品监控」单品分表（不汇总）· ${st.start} ~ ${st.end}</span></div>`;
-  h+='<div class="toolbar" style="margin-bottom:12px"><span class="hint">选择商品</span><select id="productPick" class="select">';
-  pids.forEach(pid=>{const p=prods[pid];h+=`<option value="${pid}" ${pid===curProduct?'selected':''}>${esc(p.name)} · ID ${esc(pid)}</option>`;});
-  h+=`</select><span class="spacer"></span><span class="hint">${pds2.length} 天有数据${sel.id?' · 商品ID '+esc(sel.id):''}</span></div>`;
+  h+=`<div class="toolbar" style="margin-bottom:12px"><span class="hint">选择商品</span>`;
+  h+=`<input id="productSearch" class="input product-search" type="text" value="${esc(productSearch||'')}" placeholder="搜索商品名称或 ID…" autocomplete="off">`;
+  h+=`<select id="productPick" class="select">`;
+  pids.forEach(pid=>{const p=prods[pid];h+=`<option value="${pid}" data-name="${esc(p.name||'')}" data-id="${esc(p.id||pid)}" ${matchPid(pid)?'':'hidden disabled'} ${pid===curProduct?'selected':''}>${esc(p.name)} · ID ${esc(pid)}</option>`;});
+  h+=`</select><span class="spacer"></span><span class="hint" id="productSearchInfo">${sq?`匹配 ${shownPids.length} 个商品 · `:''}${pds2.length} 天有数据${sel.id?' · 商品ID '+esc(sel.id):''}</span></div>`;
   if(pds2.length){
     // 逐日明细：全部指标（含付费流量），分组表头，横向滚动
     const cols=metricCols(daily,pds2,sel.metrics);
@@ -830,6 +836,28 @@ function renderProducts(){
   h+=`</select><span class="hint">日期</span><input type="date" id="prodDayDate" class="input" value="${esc(prodDayDate)}"><span class="spacer"></span><span class="hint">${dayDates.length} 天有数据</span></div>`;
   h+=`<div class="rp-doc" id="prodDayDoc">${dayDoc?dayDoc.html:'<div class="empty">该单品该日暂无数据，换一个日期或单品试试。</div>'}</div></div>`;
   $('#page-products').innerHTML=h;
+}
+/* 单品搜索：只过滤下拉选项，不整页重渲染，保持输入框焦点 */
+function applyProductFilter(value){
+  productSearch=String(value||'');
+  const sq=productSearch.trim().toLowerCase();
+  const sel=$('#productPick');
+  let shown=0, firstMatch=null;
+  if(sel&&sel.options){
+    Array.from(sel.options).forEach(o=>{
+      const name=String(o.dataset&&o.dataset.name||'').toLowerCase();
+      const id=String(o.dataset&&o.dataset.id||'').toLowerCase();
+      const hit=!sq||name.includes(sq)||id.includes(sq);
+      o.hidden=!hit; o.disabled=!hit;
+      if(o.style) o.style.display=hit?'':'none';
+      if(hit){shown++;if(!firstMatch)firstMatch=o;}
+    });
+  }
+  const info=$('#productSearchInfo');
+  if(info){
+    const base=info.dataset.base||(()=>{const t=info.textContent||'';info.dataset.base=t.replace(/^匹配 \d+ 个商品 · /,'');return info.dataset.base;})();
+    info.textContent=(sq?`匹配 ${shown} 个商品 · `: '')+base;
+  }
 }
 function renderTraffic(){
   const st=R.overview||{}, ds=shopDates(st.dates);
@@ -1295,6 +1323,16 @@ function bind(){
   const months=$('#dpMonths'); if(months) months.addEventListener('click',e=>{
     e.stopPropagation();
     const b=e.target.closest('[data-month]'); if(b) pickMonth(+b.dataset.month);
+  });
+  document.addEventListener('input',e=>{
+    if(e.target.id==='productSearch'){applyProductFilter(e.target.value);return;}
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.target.id==='productSearch'&&e.key==='Enter'){
+      const sel=$('#productPick');
+      const first=sel&&Array.from(sel.options||[]).find(o=>!o.hidden&&!o.disabled);
+      if(first){curProduct=first.value;if(sel)sel.value=first.value;renderProducts();}
+    }
   });
   document.addEventListener('change',e=>{
     if(e.target.id==='productPick'){curProduct=e.target.value;renderProducts();return;}
