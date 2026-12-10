@@ -915,7 +915,8 @@ function renderTraffic(){
     }).join('')+'</tr></tfoot></table></div>';
   }else h+='<div class="empty">该时间范围没有店铺总体流量数据</div>';
   h+='</div>';
-  $('#page-traffic').innerHTML=h;
+  // 推流分析：流量分析 + 推广分析合并到同一板块
+  $('#page-traffic').innerHTML=h+renderAds();
 }
 function renderAds(){
   const st=R.ads, ds=st.dates;
@@ -979,7 +980,7 @@ function renderAds(){
   h+='</tbody></table></div>';
   if(!pRows) h+='<div class="empty">该日期/周期没有站内投放数据</div>';
   h+='</div>';
-  $('#page-ads').innerHTML=h;
+  return h;
 }
 function alertPeriods(dates){
   const map=new Map();
@@ -1043,7 +1044,7 @@ function renderData(){
   h+='<div class="card"><h3>数据更新方式</h3><div class="hint">这四份表是金山在线文档。更新数据后，重新导出/读取并运行 .data-ref/parse2.py 即可刷新数据集。本地系统会自动加载最新 dataset.json。</div></div>';
   $('#page-data').innerHTML=h;
 }
-const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['流量分析','店铺总体 · 访客 / 转化 / 搜索词'],ads:['推广分析','站内渠道 · 站外渠道 · ROI'],alerts:['预警中心','分级待办清单'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','金山文档多人在线编辑'],data:['数据管理','已接入数据表']};
+const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['推流分析','店铺总体 · 流量转化 · 站内投放 / 站外投放 · ROI'],alerts:['预警中心','分级待办清单'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','金山文档多人在线编辑'],data:['数据管理','已接入数据表']};
 /* 时间条控制 + 每个板块独立浮窗 */
 function setBoardGran(board,g,noRender){
   const st=R[board];
@@ -1257,7 +1258,7 @@ function renderAll(){
   $$('.page').forEach(p=>p.hidden=true); $('#page-'+curPage).hidden=false;
   const m=PAGE_META[curPage]; $('#pageTitle').textContent=m[0];$('#pageSub').textContent=m[1];
   $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===curPage));
-  ({overview:renderOverview,products:renderProducts,traffic:renderTraffic,ads:renderAds,alerts:renderAlerts,reports:renderReports,collab:renderCollab,data:renderData})[curPage]();
+  ({overview:renderOverview,products:renderProducts,traffic:renderTraffic,alerts:renderAlerts,reports:renderReports,collab:renderCollab,data:renderData})[curPage]();
 }
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2400);}
 function bind(){
