@@ -107,6 +107,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .goal-chip{font-size:11px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:4px 10px;white-space:nowrap}
 .goal-bar{height:8px;border-radius:8px;background:rgba(255,255,255,.22);margin-top:18px;overflow:hidden;position:relative;z-index:1}
 .goal-bar>i{display:block;height:100%;border-radius:8px;background:#fff}
+.goal-bar>em{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.95);border-radius:2px;box-shadow:0 0 0 1px rgba(40,80,190,.35)}
+.goal-pace{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;margin-top:6px;opacity:.95;position:relative;z-index:1}
+.goal-pace b{font-weight:600;white-space:nowrap}
+.goal-pace b.ok{color:#d6ffe9}
+.goal-pace b.warn{color:#ffe6ad}
+.goal-pace b.bad{color:#ffd0c8}
 .goal-meta{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;margin-top:8px;opacity:.9;position:relative;z-index:1}
 .goal-fee{position:relative;z-index:1;margin-top:12px;padding:10px 12px;border-radius:11px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16)}
 .goal-fee-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:rgba(255,255,255,.82)}

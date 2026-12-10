@@ -497,6 +497,12 @@ function renderOverview(){
     const asOf=chDates.length?chDates[chDates.length-1]:end;
     const elapsed=Math.min(monthDays,Math.max(1,+asOf.slice(8,10)||monthDays));
     const timePct=monthDays?elapsed/monthDays*100:0;
+    const remainDays=Math.max(0,monthDays-elapsed);
+    // GSV 目标同样按整月时间进度判断是否跟上
+    const projectedGsv=timePct?mtdGsv/(timePct/100):0;
+    const gsvPace=monTarget?projectedGsv/monTarget:0;
+    const gsvPaceState=gsvPace>=1?'ok':(gsvPace>=0.9?'warn':'bad');
+    const gsvPaceLabel=gsvPaceState==='ok'?'预计可达成':(gsvPaceState==='warn'?'接近目标':'进度偏慢');
     const chCards=Object.entries(opsOut).map(([name,cfg])=>{
       const key=chKey[name]||name;
       let cost=0,gsv=0;
@@ -535,8 +541,9 @@ function renderOverview(){
     h+=`<div class="hero-grid">
       <div class="goal-card">
         <div class="goal-top"><div><div class="goal-label">本月 GSV 目标</div><div class="goal-value">¥${fmtW(mtdGsv)}<small>/ ¥${fmtW(monTarget)}</small></div></div><span class="goal-chip">截至 ${esc(end.slice(5).replace('-','/'))}</span></div>
-        <div class="goal-bar"><i style="width:${Math.min(100,rate*100)}%"></i></div>
-        <div class="goal-meta"><span>完成 ${pct(rate)}</span><span>差值 ¥${fmtW(Math.max(0,monTarget-mtdGsv))}</span></div>
+        <div class="goal-bar"><i style="width:${Math.min(100,rate*100)}%"></i><em style="left:${Math.max(0,Math.min(100,timePct)).toFixed(1)}%" title="时间进度 ${timePct.toFixed(0)}%"></em></div>
+        <div class="goal-meta"><span>完成 ${pct(rate)}</span><span>时间进度 ${timePct.toFixed(0)}%</span><span>差值 ¥${fmtW(Math.max(0,monTarget-mtdGsv))}</span></div>
+        <div class="goal-pace"><span>剩余 ${remainDays} 天 · 按当前进度月底预计 ¥${fmtW(projectedGsv)}</span><b class="${gsvPaceState}">${gsvPaceLabel}</b></div>
         ${feeTarget?`<div class="goal-fee">
           <div class="goal-fee-head"><span>全店费比</span><span class="goal-fee-vals"><b>目标 ${pct(feeTarget)}</b><b class="${feeDiff>=0?'ok':'over'}">完成 ${pct(feeActual)}</b></span></div>
           <div class="goal-fee-track"><i class="${feeDiff<0?'over':''}" style="width:${Math.min(100,feeTarget?feeActual/feeTarget*100:0).toFixed(1)}%"></i></div>
