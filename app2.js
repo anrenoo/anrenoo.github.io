@@ -585,7 +585,7 @@ function renderOverview(){
   const ovTop=productTopAgg(ds,10), ovTopTot=ovTop.reduce((a,x)=>a+x.gsv,0);
   h+=`<div class="card" style="margin-top:16px"><div class="card-head"><h2>单品业绩 Top10</h2><span class="hint">猫红单品日报 · ${label} · 总成交GSV 降序 · 推广费率取原表「推广费率」行</span><button class="btn sm" data-go="products">查看单品分析 →</button></div>`;
   if(ovTop.length){
-    h+='<div class="table-wrap"><table><thead><tr><th>序号</th><th>产品</th><th>总成交GSV</th><th>天猫GSV</th><th>小红书GSV</th><th>单品推广费率</th><th>占比</th><th>有数天数</th></tr></thead><tbody>';
+    h+='<div class="table-wrap"><table class="top-table"><thead><tr><th>序号</th><th>产品</th><th>总成交GSV</th><th>天猫GSV</th><th>小红书GSV</th><th>单品推广费率</th><th>占比</th><th>有数天数</th></tr></thead><tbody>';
     ovTop.forEach((x,i)=>{h+=`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td><b>¥${fmt0(x.gsv)}</b></td><td>¥${fmt0(x.tmall)}</td><td>¥${fmt0(x.red)}</td><td>${pct(x.promoRate)}</td><td><span class="bar"><i style="width:${ovTopTot?Math.min(100,x.gsv/ovTopTot*100):0}%"></i></span>${pct(ovTopTot?x.gsv/ovTopTot:0)}</td><td>${x.days}</td></tr>`;});
     const ovFee=ovTop.reduce((a,x)=>a+x.promoFee,0);
     h+=`</tbody><tfoot><tr><td colspan="2">Top10 合计</td><td>¥${fmt0(ovTopTot)}</td><td>¥${fmt0(ovTop.reduce((a,x)=>a+x.tmall,0))}</td><td>¥${fmt0(ovTop.reduce((a,x)=>a+x.red,0))}</td><td>${pct(ovTopTot?ovFee/ovTopTot:0)}</td><td>100%</td><td>—</td></tr></tfoot></table></div>`;
@@ -768,7 +768,7 @@ function renderProducts(){
   h+=`<div class="card"><div class="card-head"><h2>单品业绩 Top10</h2><span class="hint">取数猫红单品日报 · 总成交GSV降序 · 推广费率取原表「推广费率」行；月度目标取「${+end.slice(5,7)}月目标进度表」合计成交行 · 进度按当月1-${+end.slice(8,10)}日累计</span></div>`;
   if(top.length){
     const targetSum=top.reduce((a,x)=>a+num(x.target),0), mtdSum=top.reduce((a,x)=>a+num(x.mtdGsv),0);
-    h+='<div class="table-wrap"><table class="wide-table"><thead><tr><th>序号</th><th>产品</th><th>总成交GSV</th><th>天猫GSV</th><th>小红书GSV</th><th>单品推广费率</th><th>月度目标</th><th>月累计GSV</th><th>完成进度</th><th>占比</th><th>有数天数</th></tr></thead><tbody>';
+    h+='<div class="table-wrap"><table class="wide-table top-table"><thead><tr><th>序号</th><th>产品</th><th>总成交GSV</th><th>天猫GSV</th><th>小红书GSV</th><th>单品推广费率</th><th>月度目标</th><th>月累计GSV</th><th>完成进度</th><th>占比</th><th>有数天数</th></tr></thead><tbody>';
     top.forEach((x,i)=>{
       const pr=num(x.target)?num(x.progress):0;
       const cls=pr>=100?'over':(pr>=40?'':(pr>=20?'low':'gap'));
