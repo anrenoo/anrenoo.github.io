@@ -531,6 +531,8 @@ function renderOverview(){
           <div><span>消耗进度</span><b>${costPct.toFixed(0)}%</b></div>
           <div><span>月度时间进度</span><b>${timePct.toFixed(0)}%</b></div>
           <div><span>月底预计消耗</span><b>¥${fmtW(projected)}</b></div>
+          <div><span>ROI目标</span><b>${targetRoi.toFixed(2)}</b></div>
+          <div><span>ROI达成</span><b class="${low?'up':'down'}">${low?'未达成':'达成'}</b></div>
         </div>
         <div class="channel-progress">
           <div class="channel-progress-row"><div class="channel-bar pace ${paceState}"><i style="width:${costBar}%"></i><em style="left:${Math.max(0,Math.min(100,timePct)).toFixed(1)}%" title="时间进度 ${timePct.toFixed(0)}%"></em></div><span>消耗 ${costPct.toFixed(0)}%</span></div>
