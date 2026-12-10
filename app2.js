@@ -790,9 +790,16 @@ function renderProducts(){
   if(!pids.includes(curProduct)) curProduct=pids[0]||'';
   if(sq&&shownPids.length&&!shownPids.includes(curProduct)) curProduct=shownPids[0];
   const sel=prods[curProduct]||{name:'—',id:''};
-  const daily=sel.daily||{};
+  // 单品站内推广费统一口径：直通车费用 + 引力费用 + 全站费用；覆盖源表「站内总费用」（源表该字段常为 0）
+  const rawDaily=sel.daily||{};
+  const daily={};
+  Object.keys(rawDaily).forEach(d=>{
+    const r=Object.assign({},rawDaily[d]);
+    r['站内总费用']=num(r['直通车费用'])+num(r['引力费用'])+num(r['全站费用']);
+    daily[d]=r;
+  });
   const pds2=ds.filter(d=>daily[d]);
-  h+=`<div class="card"><div class="card-head"><h2>单品经营明细</h2><span class="hint">数据来自「EHD单品监控」单品分表（不汇总）· ${st.start} ~ ${st.end}</span></div>`;
+  h+=`<div class="card"><div class="card-head"><h2>单品经营明细</h2><span class="hint">数据来自「EHD单品监控」单品分表（不汇总）· 站内推广费=直通车费用+引力费用+全站费用 · ${st.start} ~ ${st.end}</span></div>`;
   h+=`<div class="toolbar" style="margin-bottom:12px"><span class="hint">选择商品</span>`;
   h+=`<input id="productSearch" class="input product-search" type="text" value="${esc(productSearch||'')}" placeholder="搜索商品名称或 ID…" autocomplete="off">`;
   h+=`<select id="productPick" class="select">`;
