@@ -153,7 +153,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .channel-bar.cost>i{background:#9db6ff}
 .channel-bar.roi>i{background:#8fd7c8}
 .channel-bar.roi.low>i{background:#f4c47c}
-.channel-bar.pace{overflow:visible}
+.channel-bar.pace{position:relative;overflow:visible}
 .channel-bar.pace>i{background:#9db6ff}
 .channel-bar.pace.ok>i{background:#8fd7c8}
 .channel-bar.pace.warn>i{background:#f4c47c}
