@@ -34,7 +34,7 @@ const fmtW = n=>{const v=num(n);return Math.abs(v)>=10000?(v/10000).toFixed(1)+'
 const pct = v=>isFinite(v)?(num(v)*100).toFixed(1)+'%':'—';
 const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sortedDates = obj=>Object.keys(obj||{}).sort();
-let curPage='overview', curReport='daily', curProduct='', productSearch='', prodDaySel='', prodDaySearch='', prodDayDate='', prodDayText='', reportText='', focusAlertId='';
+let curPage='overview', curReport='daily', collabKind='weekly', collabText='', curProduct='', productSearch='', prodDaySel='', prodDaySearch='', prodDayDate='', prodDayText='', reportText='', focusAlertId='';
 let alertIndex={};
 const DEFAULT_ALERT_RULES={stationWatch:2.2,stationUrgent:1.9,outWatch:1.9,outUrgent:1.6,salesWatch:10,salesUrgent:15,prodSlideDays:2};
 function loadAlertRules(){
@@ -1101,11 +1101,33 @@ function renderReports(){
   $('#page-reports').innerHTML=h;
 }
 function renderCollab(){
-  const links=[['日报模板','每日经营速览、异常清单、今日动作','https://www.kdocs.cn/l/cnsKzBs0JPPQ'],
-    ['周报模板','本周 vs 上周、涨跌榜、推广 ROI','https://www.kdocs.cn/l/calRSgUiLvMq'],
-    ['月报模板','目标达成、利润拆解、下月策略','https://www.kdocs.cn/l/copNme1maMPX']];
-  let h='<div class="note">系统自动生成数据初稿 → 粘贴到金山文档 → 团队多人同时编辑、评论、@提醒、版本留痕。</div>';
+  const end=rangeDates.slice(-1)[0]||curAnchor;
+  const kind=collabKind==='monthly'?'monthly':'weekly';
+  const doc=opsReportDoc(kind,end);
+  collabText=doc?doc.text:'';
+  const kindName=kind==='monthly'?'月报':'周报';
+  let strategy=[];
+  if(doc){
+    const ls=doc.text.split('\n');
+    const s=ls.findIndex(x=>x.indexOf('优化动作')>=0);
+    if(s>=0){
+      const e=ls.findIndex((x,i)=>i>s&&(x.indexOf('站外各渠道消耗')>=0||x.indexOf('站外合计')>=0));
+      strategy=ls.slice(s,e<0?undefined:e).filter(Boolean);
+    }
+  }
+  let h=`<div class="note">自动拉取看板数据生成${kindName}协作初稿（周=自然周对比上周，月=本月累计对比上月）· 含优化动作与策略 · 可一键复制粘贴到飞书/金山文档继续协作。</div>`;
+  h+=`<div class="card"><div class="card-head"><h2>协作${kindName}（自动拉取）</h2><span class="hint">时间取顶部范围末日 ${end||'—'} · 数据源：店铺日报 / 单品日报 / 单品监控 / 目标表</span><span class="spacer"></span><button class="btn sm" id="copyCollab">⧉ 复制${kindName}</button></div>`;
+  h+=`<div class="tabs" style="margin-bottom:12px">${[['weekly','周报'],['monthly','月报']].map(([k,n])=>`<button class="tab ${kind===k?'active':''}" data-collab="${k}">${n}</button>`).join('')}</div>`;
+  h+=`<div class="rp-doc" id="collabOut">${doc?doc.html:'<div class="empty">该日期暂无可用数据</div>'}</div></div>`;
+  h+='<div class="card" style="margin-top:14px"><h3>优化动作与策略（自动摘要）</h3>';
+  h+=strategy.length?strategy.map(x=>`<p>${esc(x)}</p>`).join(''):'<div class="empty">暂无策略摘要</div>';
+  h+='</div>';
+  const links=[['长期周报（飞书）','团队长期使用的周报文档 · 复制上方初稿后粘贴到此文档','https://anrenoo8.feishu.cn/docx/Eh72dyoDMoRUUrxk7NSc1qWRnDh'],
+    ['周报模板（金山）','本周 vs 上周、涨跌榜、推广 ROI','https://www.kdocs.cn/l/calRSgUiLvMq'],
+    ['月报模板（金山）','目标达成、利润拆解、下月策略','https://www.kdocs.cn/l/copNme1maMPX']];
+  h+='<div class="card" style="margin-top:14px"><h3>协作文档入口</h3>';
   links.forEach(([n,d,u])=>{h+=`<div class="link-card"><div class="lc-ic">▦</div><div><b>${n}</b><p>${d}</p></div><span class="spacer"></span><a href="${u}" target="_blank" rel="noopener">打开模板 →</a></div>`;});
+  h+='</div>';
   h+='<div class="card" style="margin-top:14px"><h3>数据来源</h3><div class="hint">EHD猫红店铺日报 · EHD猫红单品日报 · EHD单品监控 · EHD月度目标进度（四份金山文档，已解析为本地数据集）</div></div>';
   $('#page-collab').innerHTML=h;
 }
@@ -1120,7 +1142,7 @@ function renderData(){
   h+='<div class="card"><h3>数据更新方式</h3><div class="hint">这四份表是金山在线文档。更新数据后，重新导出/读取并运行 .data-ref/parse2.py 即可刷新数据集。本地系统会自动加载最新 dataset.json。</div></div>';
   $('#page-data').innerHTML=h;
 }
-const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['推流分析','店铺总体 · 流量转化 · 站内投放 / 站外投放 · ROI'],alerts:['预警中心','分级待办清单'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','金山文档多人在线编辑'],data:['数据管理','已接入数据表']};
+const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['推流分析','店铺总体 · 流量转化 · 站内投放 / 站外投放 · ROI'],alerts:['预警中心','分级待办清单'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','周/月数据自动拉取 · 优化动作与策略'],data:['数据管理','已接入数据表']};
 /* 时间条控制 + 每个板块独立浮窗 */
 function setBoardGran(board,g,noRender){
   const st=R[board];
@@ -1421,6 +1443,11 @@ function bind(){
       try{navigator.clipboard.writeText(reportText).then(()=>toast('已复制报表'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
       return;
     }
+    if(e.target.id==='copyCollab'){
+      if(!collabText){toast('该周期暂无协作内容');return;}
+      try{navigator.clipboard.writeText(collabText).then(()=>toast('已复制协作初稿'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
+      return;
+    }
     if(e.target.id==='prodDayCopy'){
       if(!prodDayText){toast('该日暂无日报内容');return;}
       try{navigator.clipboard.writeText(prodDayText).then(()=>toast('已复制单品日报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
@@ -1443,6 +1470,7 @@ function bind(){
 
     const g=e.target.closest('[data-go]');if(g){curPage=g.dataset.go;renderAll();return;}
     const t=e.target.closest('[data-report]');if(t){curReport=t.dataset.report;renderReports();return;}
+    const cb=e.target.closest('[data-collab]');if(cb){collabKind=cb.dataset.collab;renderCollab();return;}
   });
 }
 function init(){
