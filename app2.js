@@ -746,14 +746,15 @@ function weeklyTemplateDoc(end){
   const c=shopAgg(cur), p=shopAgg(prev);
   const stAgg=ds=>{let cost=0,deal=0;ds.forEach(d=>{cost+=num((sp[d]||{})['站内总费用']);deal+=num((sp[d]||{})['站内总成交']);});return {cost,deal,roi:div(deal,cost)};};
   const stC=stAgg(cur), stP=stAgg(prev), stM=stAgg(mtd);
-  const chKey={'小红书':'小红书','腾讯UD':'腾讯','微博':'微博','B站':'B站'};
+  const chKey={'小红书':'小红书','腾讯UD':'腾讯','微博':'微博','B站':'B站','抖音UD':'抖音UD'};
   const chAgg=(ds,name)=>{let cost=0,deal=0;ds.forEach(d=>{const x=(cs[d]||{})[chKey[name]]||{};cost+=num(x.cost);deal+=num(x.gsv);});return {cost,deal,roi:div(deal,cost)};};
   const t=OPS_TARGETS[ym]||{gsv:0,l2:0,stationRoi:2.3,out:{}};
-  const outNames=Object.keys(chKey), mtdGsv=sum(mtd,gsvOf);
+  const outNames=['小红书','腾讯UD','微博','B站'], mtdGsv=sum(mtd,gsvOf);
   const outM={},outC={},outP={};
   outNames.forEach(n=>{outM[n]=chAgg(mtd,n);outC[n]=chAgg(cur,n);outP[n]=chAgg(prev,n);});
-  const outCostMtd=outNames.reduce((a,n)=>a+outM[n].cost,0);
-  const outGsvMtd=outNames.reduce((a,n)=>a+outM[n].deal,0);
+  const dyM=chAgg(mtd,'抖音UD'), dyTarget={cost:30000,roi:2.17}; // 抖音UD目标沿用长期周报表
+  const outCostMtd=outNames.reduce((a,n)=>a+outM[n].cost,0)+dyM.cost;
+  const outGsvMtd=outNames.reduce((a,n)=>a+outM[n].deal,0)+dyM.deal;
   const totalCostMtd=stM.cost+outCostMtd, feeMtd=div(totalCostMtd,mtdGsv);
   const remain=Math.max(0,monthDays-day), dailyNeed=remain?Math.max(0,t.gsv-mtdGsv)/remain:0;
   const freeTarget=0.21;
@@ -769,6 +770,59 @@ function weeklyTemplateDoc(end){
   add(`<div class="rp-doc-sub">${esc(sub)}</div>`,sub);
 
   add('<h3>12月猫红目标进度</h3>');
+  // 插入长期周报中的「渠道目标进度表」：目标 / 截止完成 / 完成进度三行，可复制到飞书/表格
+  const freeMtd=sum(mtd,freeOf);
+  const outTgtSum=Object.values(t.out||{}).reduce((a,x)=>a+num(x&&x.cost),0);
+  const totalCostTgt=Math.max(0,num(t.gsv)*num(t.feeRate));
+  const stationCostTgt=Math.max(0,totalCostTgt-outTgtSum-num(dyTarget.cost));
+  const stationDealTgt=stationCostTgt*num(t.stationRoi);
+  const formatROI=v=>num(v).toFixed(2);
+  const mkCol=(g,s,tv,av,fmt,inv)=>({g,s,tv,av,fmt,inv:!!inv});
+  const redT=(t.out||{})['小红书']||{cost:0,roi:0}, bT=(t.out||{})['B站']||{cost:0,roi:0};
+  const wbT=(t.out||{})['微博']||{cost:0,roi:0}, txT=(t.out||{})['腾讯UD']||{cost:0,roi:0};
+  const cols=[
+    mkCol('合计费用','合计费用',totalCostTgt,totalCostMtd,fmtW),
+    mkCol('合计成交','合计成交',num(t.gsv),mtdGsv,fmtW),
+    mkCol('整体费比','整体费比',num(t.feeRate),feeMtd,pct,true),
+    mkCol('免费','免费成交',num(t.gsv)*freeTarget,freeMtd,fmtW),
+    mkCol('免费','免费成交占比',freeTarget,div(freeMtd,mtdGsv),pct),
+    mkCol('站内付费','天猫-总消耗',stationCostTgt,stM.cost,fmtW),
+    mkCol('站内付费','天猫付费-总成交',stationDealTgt,stM.deal,fmtW),
+    mkCol('站内付费','天猫-总投产',num(t.stationRoi),stM.roi,formatROI),
+    mkCol('小红书渠道','商销消耗',num(redT.cost),outM['小红书'].cost,fmtW),
+    mkCol('小红书渠道','商销成交',num(redT.cost)*num(redT.roi),outM['小红书'].deal,fmtW),
+    mkCol('小红书渠道','商销ROI',num(redT.roi),outM['小红书'].roi,formatROI),
+    mkCol('小红书渠道','小红书种草',150000,null,fmtW),
+    mkCol('小红书渠道','小红书-总成交',num(redT.cost)*num(redT.roi),outM['小红书'].deal,fmtW),
+    mkCol('B站','B站-总消耗',num(bT.cost),outM['B站'].cost,fmtW),
+    mkCol('B站','B站-总成交',num(bT.cost)*num(bT.roi),outM['B站'].deal,fmtW),
+    mkCol('B站','B站-总投产',num(bT.roi),outM['B站'].roi,formatROI),
+    mkCol('抖音UD','UD-【总费用-折后】',num(dyTarget.cost),dyM.cost,fmtW),
+    mkCol('抖音UD','UD-【总成交】',num(dyTarget.cost)*num(dyTarget.roi),dyM.deal,fmtW),
+    mkCol('抖音UD','UD-【总ROI-折后】',num(dyTarget.roi),dyM.roi,formatROI),
+    mkCol('微博','微博总消耗',num(wbT.cost),outM['微博'].cost,fmtW),
+    mkCol('微博','微博总成交',num(wbT.cost)*num(wbT.roi),outM['微博'].deal,fmtW),
+    mkCol('微博','微博-【总ROI】',num(wbT.roi),outM['微博'].roi,formatROI),
+    mkCol('腾讯','腾讯UD-【总费用-折后】',num(txT.cost),outM['腾讯UD'].cost,fmtW),
+    mkCol('腾讯','腾讯UD-【总成交】',num(txT.cost)*num(txT.roi),outM['腾讯UD'].deal,fmtW),
+    mkCol('腾讯','腾讯UD-【总ROI-折后】',num(txT.roi),outM['腾讯UD'].roi,formatROI)
+  ];
+  const groups=[];
+  cols.forEach((x,i)=>{const last=groups[groups.length-1];if(last&&last.g===x.g)last.n++;else groups.push({g:x.g,start:i,n:1});});
+  const cellTarget=x=>x.fmt(x.tv), cellActual=x=>x.av===null||x.av===undefined?'—':x.fmt(x.av);
+  const cellProgress=x=>!x.tv?'—':(x.inv?(x.av?pct(div(x.tv,x.av)):'—'):pct(div(x.av||0,x.tv)));
+  let tw='<table class="wide-table flow-table weekly-channel-table"><thead>';
+  tw+='<tr><th rowspan="2">渠道</th>'+groups.map(g=>`<th colspan="${g.n}">${esc(g.g)}</th>`).join('')+'</tr><tr>'+cols.map(x=>`<th>${esc(x.s)}</th>`).join('')+'</tr></thead><tbody>';
+  tw+=`<tr><td rowspan="3">全店</td><td>12月目标</td>${cols.map(x=>`<td>${esc(x.fmt(x.tv))}</td>`).join('')}</tr>`;
+  tw+=`<tr><td>截止${day}号完成</td>${cols.map(x=>`<td>${esc(x.av==null?'—':x.fmt(x.av))}</td>`).join('')}</tr>`;
+  tw+=`<tr><td>完成进度</td>${cols.map(x=>`<td>${esc(cellProgress(x))}</td>`).join('')}</tr></tbody></table>`;
+  const txtHead=['渠道','时间'].concat(cols.map(x=>x.s)).join('\t');
+  const txtRows=[
+    ['全店','12月目标'].concat(cols.map(x=>x.fmt(x.tv))).join('\t'),
+    ['全店',`截止${day}号完成`].concat(cols.map(x=>x.av==null?'—':x.fmt(x.av))).join('\t'),
+    ['全店','完成进度'].concat(cols.map(cellProgress)).join('\t')
+  ];
+  add(tw,[txtHead].concat(txtRows).join('\n'));
   const gsvPace=t.gsv?div(mtdGsv,t.gsv):0, gapPp=(gsvPace-timePct)*100;
   addP(`截至${day}号，猫红总成交GSV ${fmtW(mtdGsv)}，目标 ${fmtW(t.gsv)}，完成 ${pct(gsvPace)}，时间进度 ${pct(timePct)}；总消耗 ${fmtW(totalCostMtd)}，整体费比 ${pct(feeMtd)}；剩余 ${remain} 天，日均需 ${fmtW(dailyNeed)}。`);
   addP(`总结：GSV进度${gapPp>=0?'领先':'落后'}时间进度 ${Math.abs(gapPp).toFixed(1)} 个百分点；站外累计消耗 ${fmtW(outCostMtd)}、成交 ${fmtW(outGsvMtd)}、整体ROI ${(outGsvMtd/(outCostMtd||1)).toFixed(2)}；站内本月投产 ${(stM.deal/(stM.cost||1)).toFixed(2)}。`);
