@@ -806,8 +806,36 @@ function renderProducts(){
   pids.forEach(pid=>{const p=prods[pid];h+=`<option value="${pid}" data-name="${esc(p.name||'')}" data-id="${esc(p.id||pid)}" ${matchPid(pid)?'':'hidden disabled'} ${pid===curProduct?'selected':''}>${esc(p.name)} · ID ${esc(pid)}</option>`;});
   h+=`</select><span class="spacer"></span><span class="hint" id="productSearchInfo">${sq?`匹配 ${shownPids.length} 个商品 · `:''}${pds2.length} 天有数据${sel.id?' · 商品ID '+esc(sel.id):''}</span></div>`;
   if(pds2.length){
-    // 逐日明细：全部指标（含付费流量），分组表头，横向滚动
+    // 付费渠道对比：渠道为行、指标为列，避免横向滚动才能比较花费/ROI
+    const rangeGsv=pds2.reduce((a,d)=>a+num(daily[d]&&daily[d].GSV),0);
+    const defs=[
+      ['直通车','直通车费用','直通车成交','直通车CPC'],
+      ['引力魔方','引力费用','引力成交','引力CPC'],
+      ['全站推广','全站费用','全站成交','全站CPC'],
+      ['超级短视频','超级短视频费用','超级短视频成交','超级短视频CPC'],
+      ['店铺直达','店铺直达费用','店铺直达成交','店铺直达CPC']
+    ];
+    const chRows=defs.map(([name,ck,dk,cpck])=>{
+      let cost=0,deal=0,clicks=0,days=0;
+      pds2.forEach(d=>{const r=daily[d]||{};const c=num(r[ck]);
+        if(c>0)days++;cost+=c;deal+=num(r[dk]);
+        const cpc=cpck?num(r[cpck]):0;if(c>0&&cpc>0)clicks+=c/cpc;});
+      return {name,cost,deal,roi:cost?deal/cost:0,cpc:clicks?cost/clicks:0,days};
+    });
+    const allCost=chRows.reduce((a,r)=>a+r.cost,0);
+    const stCost=chRows.slice(0,3).reduce((a,r)=>a+r.cost,0);
+    const stDeal=chRows.slice(0,3).reduce((a,r)=>a+r.deal,0);
+    chRows.push({name:'站内汇总',cost:stCost,deal:stDeal,roi:stCost?stDeal/stCost:0,cpc:0,
+      days:pds2.filter(d=>['直通车费用','引力费用','全站费用'].reduce((a,k)=>a+num(daily[d][k]),0)>0).length});
+    h+=`<div class="card" style="margin-top:12px"><div class="card-head"><h3>付费渠道对比</h3><span class="hint">当前范围汇总 · 渠道为行，纵向比较花费/成交/ROI/CPC/费比</span></div><div class="table-wrap"><table class="wide-table top-table"><thead><tr><th>渠道</th><th>花费</th><th>成交</th><th>ROI</th><th>CPC</th><th>花费/GSV</th><th>花费占比</th><th>有数天数</th></tr></thead><tbody>`;
+    chRows.forEach(r=>{
+      const feeRate=rangeGsv?r.cost/rangeGsv:0, share=allCost?r.cost/allCost:0;
+      h+=`<tr><td><b>${esc(r.name)}</b></td><td>${r.cost?'¥'+fmt0(r.cost):'—'}</td><td>${r.deal?'¥'+fmt0(r.deal):'—'}</td><td>${r.cost?r.roi.toFixed(2):'—'}</td><td>${r.cpc?'¥'+r.cpc.toFixed(2):'—'}</td><td>${pct(feeRate)}</td><td>${pct(share)}</td><td>${r.days}</td></tr>`;
+    });
+    h+='</tbody></table></div></div>';
+    // 逐日全指标明细：保留横向滚动，用于查看全部字段
     const cols=metricCols(daily,pds2,sel.metrics);
+    h+='<div class="card" style="margin-top:12px"><div class="card-head"><h3>逐日全指标明细</h3><span class="hint">分组表头、横向滚动 · 上方「付费渠道对比」已竖排展示渠道数据</span></div></div>';
     h+='<div class="table-wrap"><table class="wide-table"><thead>';
     // 分组行
     h+='<tr><th rowspan="2">日期</th>';
