@@ -84,6 +84,9 @@ function pad2(n){ return String(n).padStart(2,'0'); }
 function todayStr(){ return fmtDate(new Date()); }   // 当天日期：日期选择器以此为上界，未来日期不可选
 function addDays(ds,n){ const d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+n); return fmtDate(d); }
 function weekStart(ds){ const d=new Date(ds+'T00:00:00'); const w=(d.getDay()+6)%7; return addDays(ds,-w); }
+/* 周报专用：周六~周五为一周（模板周报 26年11.28-12.4 = 周六~周五） */
+function satWeekStart(ds){ const d=new Date(ds+'T00:00:00'); const off=(d.getDay()+1)%7; return addDays(ds,-off); }
+function satWeekEnd(ds){ return addDays(satWeekStart(ds),6); }
 function clampDate(ds){
   const all=allDates(); if(!all.length) return ds;
   return ds<all[0]?all[0]:(ds>all[all.length-1]?all[all.length-1]:ds);
@@ -632,7 +635,8 @@ function opsReportDoc(kind,end){
   // 周期：日=当日；周=所在自然周；月=所在自然月(截至 end)。累计区间 mds 一律本月1号~end
   let curDays, prevDays, label, lastLabel, prevLabel, ws='';
   if(kind==='weekly'){
-    ws=weekStart(end);
+    // 周报口径：上周六 ~ 本周五，对比上一个周六~周五；与长期周报模板一致
+    ws=satWeekStart(end);
     curDays=Object.keys(D.shop).filter(d=>d>=ws&&d<=end).sort();
     const pws=addDays(ws,-7), pwe=addDays(ws,-1);
     prevDays=Object.keys(D.shop).filter(d=>d>=pws&&d<=pwe).sort();
@@ -711,6 +715,138 @@ function opsReportDoc(kind,end){
   const sub=`${label} · 数据截至 ${end} · 来源：店铺日报（GSV/L2/站内站外）/ 单品监控（搜索词）`;
   const html=`<div class="rp-doc-h">${esc(title)}</div><div class="rp-doc-sub">${esc(sub)}</div>`+lines.map(x=>`<p>${x}</p>`).join('');
   return {title,sub,html,text:[title,sub].concat(lines.map(x=>String(x).replace(/<[^>]+>/g,''))).join('\n')};
+}
+/* 长期协作周报模板：按本地《EHD猫红周报（26年11.28-12.4）》结构自动取数。
+   周周期固定为周六~周五，对比上一个周六~周五；源表缺失字段保留“—”，不臆造。 */
+function weeklyTemplateDoc(end){
+  if(!end||!D.shop[end]) return null;
+  const ym=end.slice(0,7), day=+end.slice(8,10);
+  const monthDays=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();
+  const timePct=Math.min(1,day/monthDays);
+  const ws=satWeekStart(end), we=satWeekEnd(end), pws=addDays(ws,-7), pwe=addDays(ws,-1);
+  const daysBetween=(a,b)=>Object.keys(D.shop).filter(d=>d>=a&&d<=b).sort();
+  const cur=daysBetween(ws,end), prev=daysBetween(pws,pwe), mtd=daysBetween(ym+'-01',end);
+  const sh=D.shop||{}, sr=D.shop_report||{}, sp=D.shop_promo||{}, cs=D.ch_spend||{};
+  const gsvOf=d=>{const r=sr[d];return r&&num(r.GSV)?num(r.GSV):num((sh[d]||{}).GSV);};
+  const sum=(ds,fn)=>ds.reduce((a,d)=>a+num(fn(d)),0);
+  const sf=(ds,k)=>sum(ds,d=>(sh[d]||{})[k]);
+  const div=(a,b)=>b?a/b:0;
+  const wRate=(ds,vk,rk)=>div(sum(ds,d=>num((sh[d]||{})[vk])*num((sh[d]||{})[rk])),sum(ds,d=>num((sh[d]||{})[vk])));
+  const offDealOf=d=>Object.values((cs[d]||{})).reduce((a,x)=>a+num(x&&x.gsv),0);
+  const freeOf=d=>{const r=sr[d];if(r&&num(r.freeGsv))return num(r.freeGsv);const x=sh[d]||{};return Math.max(0,gsvOf(d)-num(x['直通车总成交'])-num(x['引力成交'])-num(x['全站成交'])-offDealOf(d));};
+  const shopAgg=(ds)=>{
+    const gsv=sum(ds,gsvOf), visitors=sf(ds,'商品访客'), payers=sf(ds,'支付买家数'), gmv=sf(ds,'GMV');
+    const brandV=sf(ds,'品牌词访客'), brandG=sf(ds,'品牌词成交'), catV=sf(ds,'品类词访客'), catG=sf(ds,'品类成交');
+    const free=sum(ds,freeOf), refund=sf(ds,'退款金额');
+    const l2=gsv?sum(ds,d=>gsvOf(d)*num((sr[d]||{}).l2Rate))/gsv:0;
+    return {gsv,visitors,payers,gmv,cvr:div(payers,visitors),aov:div(gmv,payers),brandV,brandG,
+      brandCvr:wRate(ds,'品牌词访客','品牌词转化'),catV,catG,catCvr:wRate(ds,'品类词访客','品类转化'),
+      freeRate:div(free,gsv),refundRate:div(refund,gmv),l2};
+  };
+  const c=shopAgg(cur), p=shopAgg(prev);
+  const stAgg=ds=>{let cost=0,deal=0;ds.forEach(d=>{cost+=num((sp[d]||{})['站内总费用']);deal+=num((sp[d]||{})['站内总成交']);});return {cost,deal,roi:div(deal,cost)};};
+  const stC=stAgg(cur), stP=stAgg(prev), stM=stAgg(mtd);
+  const chKey={'小红书':'小红书','腾讯UD':'腾讯','微博':'微博','B站':'B站'};
+  const chAgg=(ds,name)=>{let cost=0,deal=0;ds.forEach(d=>{const x=(cs[d]||{})[chKey[name]]||{};cost+=num(x.cost);deal+=num(x.gsv);});return {cost,deal,roi:div(deal,cost)};};
+  const t=OPS_TARGETS[ym]||{gsv:0,l2:0,stationRoi:2.3,out:{}};
+  const outNames=Object.keys(chKey), mtdGsv=sum(mtd,gsvOf);
+  const outM={},outC={},outP={};
+  outNames.forEach(n=>{outM[n]=chAgg(mtd,n);outC[n]=chAgg(cur,n);outP[n]=chAgg(prev,n);});
+  const outCostMtd=outNames.reduce((a,n)=>a+outM[n].cost,0);
+  const outGsvMtd=outNames.reduce((a,n)=>a+outM[n].deal,0);
+  const totalCostMtd=stM.cost+outCostMtd, feeMtd=div(totalCostMtd,mtdGsv);
+  const remain=Math.max(0,monthDays-day), dailyNeed=remain?Math.max(0,t.gsv-mtdGsv)/remain:0;
+  const freeTarget=0.21;
+  const lines=[],plain=[],strategy=[];
+  const strip=x=>String(x||'').replace(/<[^>]+>/g,'');
+  const add=(html,text)=>{lines.push(html);plain.push(text===undefined?strip(html):text);};
+  const addP=(text)=>add('<p>'+text+'</p>',strip(text));
+  const addAction=(text)=>{strategy.push(text);addP('<b>优化动作：</b>'+text);};
+  const md=s=>{const a=s.slice(5).split('-');return `${+a[0]}.${+a[1]}`;};
+  const title=`EHD猫红周报（${ym.slice(2,4)}年${md(ws)}-${md(end)}）`;
+  const sub=`周期 ${ws} ~ ${end}（周六~周五）· 对比 ${pws} ~ ${pwe} · 数据截至 ${end} · 结构参考《EHD猫红周报（26年11.28-12.4）》`;
+  add(`<div class="rp-doc-h">${esc(title)}</div>`,title);
+  add(`<div class="rp-doc-sub">${esc(sub)}</div>`,sub);
+
+  add('<h3>12月猫红目标进度</h3>');
+  const gsvPace=t.gsv?div(mtdGsv,t.gsv):0, gapPp=(gsvPace-timePct)*100;
+  addP(`截至${day}号，猫红总成交GSV ${fmtW(mtdGsv)}，目标 ${fmtW(t.gsv)}，完成 ${pct(gsvPace)}，时间进度 ${pct(timePct)}；总消耗 ${fmtW(totalCostMtd)}，整体费比 ${pct(feeMtd)}；剩余 ${remain} 天，日均需 ${fmtW(dailyNeed)}。`);
+  addP(`总结：GSV进度${gapPp>=0?'领先':'落后'}时间进度 ${Math.abs(gapPp).toFixed(1)} 个百分点；站外累计消耗 ${fmtW(outCostMtd)}、成交 ${fmtW(outGsvMtd)}、整体ROI ${(outGsvMtd/(outCostMtd||1)).toFixed(2)}；站内本月投产 ${(stM.deal/(stM.cost||1)).toFixed(2)}。`);
+  const freeGap=(c.freeRate-freeTarget)*100, stGap=stC.roi-(t.stationRoi||0);
+  const lowOut=outNames.filter(n=>t.out[n]&&outC[n].roi<t.out[n].roi);
+  addP(`分渠道：免费GSV占比 ${pct(c.freeRate)}（目标 ${pct(freeTarget)}，${freeGap>=0?'高于':'低于'}目标 ${Math.abs(freeGap).toFixed(1)} 个点）；站内本周投产 ${stC.roi.toFixed(2)}（目标 ${(t.stationRoi||0).toFixed(2)}，${stGap>=0?'达标':'未达'}）；${lowOut.length?`${lowOut.join('、')}低于目标ROI，优先优化素材与人群定向。`:'各站外渠道ROI达到目标。'}`);
+
+  add('<h3>1.1 天猫</h3>');
+  add('<h4>1.1.1 店铺情况</h4>');
+  addP(`本周GSV ${fmtW(c.gsv)}，对比上周 ${opsDeltaW(c.gsv,p.gsv)}；访客 ${fmt0(c.visitors)}（${opsDelta(c.visitors,p.visitors,'',0)}），客单价 ¥${c.aov.toFixed(2)}（${opsDelta(c.aov,p.aov,'',2)}），支付转化率 ${pct(c.cvr)}（${opsPp(c.cvr,p.cvr)}），退款率 ${pct(c.refundRate)}。`);
+  addP(`搜索端：品牌词访客 ${fmt0(c.brandV)}（${opsDelta(c.brandV,p.brandV,'个',0)}）、成交 ${fmtW(c.brandG)}、转化率 ${pct(c.brandCvr)}（${opsPp(c.brandCvr,p.brandCvr)}）；品类词访客 ${fmt0(c.catV)}（${opsDelta(c.catV,p.catV,'个',0)}）、成交 ${fmtW(c.catG)}、转化率 ${pct(c.catCvr)}（${opsPp(c.catCvr,p.catCvr)}）。`);
+  addP(`利润与结构：L2利润率 ${pct(c.l2)}（${opsPp(c.l2,p.l2)}），免费GSV占比 ${pct(c.freeRate)}（${opsPp(c.freeRate,p.freeRate)}），主链接类目排名 —（源表未提供自动字段）。`);
+  addAction(`搜索整体访客 ${fmt0(p.brandV+p.catV)}→${fmt0(c.brandV+c.catV)}、成交 ${fmtW(p.brandG+p.catG)}→${fmtW(c.brandG+c.catG)}；${c.cvr>=p.cvr?'转化率改善，继续用搜索端免费流量做增量防守':'转化率下滑，优先补评价/问大家并优化主图卖点'}；${c.freeRate>=p.freeRate?'免费占比提升，维持当前流量结构':'免费占比下降，检查推荐流量与搜索词承接'}。`);
+
+  add('<h4>1.1.2 核心单品分析</h4>');
+  const featured=['防脱防断洗发水','蓬松防脱洗发水','滚珠精华','去屑防脱洗发水','牙粉','二硫化硒洗发水'];
+  const productEntry=(name)=>{
+    const list=Object.values(D.products||{}).filter(x=>x&&x.name);
+    const keys=name==='滚珠精华'?['滚珠精华','防脱滚珠精华']:[name];
+    let cand=list.filter(x=>keys.some(k=>x.name.indexOf(k)>=0));
+    if(!cand.length) return null;
+    const score=x=>(x.name===name?100:0)+(x.name.indexOf('汇总')>=0?30:0)+((x.name.indexOf('主链接')>=0||x.name.indexOf('-主链')>=0)?20:0)-(x.name.indexOf('副')>=0?20:0);
+    cand.sort((a,b)=>score(b)-score(a));
+    return cand[0];
+  };
+  const prodAgg=(name,ds)=>{
+    const pr=(D.prod_report||{})[name]||{}, prd=pr.daily||{};
+    const prSum=k=>sum(ds,d=>num((prd[d]||{})[k]));
+    const pe=productEntry(name), pd=(pe&&pe.daily)||{};
+    let vis=0,payers=0,gmv=0,refund=0,brandV=0,brandG=0,catV=0,catG=0,brandW=0,catW=0,stCost=0,stDeal=0;
+    ds.forEach(d=>{
+      const r=pd[d]||{};
+      vis+=num(r['商品访客']);payers+=num(r['支付买家数']);gmv+=num(r['GMV']);refund+=num(r['退款金额']);
+      brandV+=num(r['品牌词访客']);brandG+=num(r['品牌词成交']);brandW+=num(r['品牌词访客'])*num(r['品牌词转化']);
+      catV+=num(r['品类词访客']);catG+=num(r['品类成交']);catW+=num(r['品类词访客'])*num(r['品类转化']);
+      stCost+=num(r['直通车费用'])+num(r['引力费用'])+num(r['全站费用']);
+      stDeal+=num(r['直通车成交'])+num(r['引力成交'])+num(r['全站成交']);
+    });
+    const gsv=prSum('gsv'), station=prSum('station'), offstation=prSum('offstation'), promoFee=prSum('promoFee');
+    return {gsv,station,offstation,promoFee,feeRate:div(promoFee,gsv),freeRate:div(Math.max(0,gsv-station-offstation),gsv),
+      offRate:div(offstation,gsv),vis,payers,aov:div(gmv,payers),cvr:div(payers,vis),refundRate:div(refund,gmv),
+      brandV,brandG,brandCvr:div(brandW,brandV),catV,catG,catCvr:div(catW,catV),stCost,stDeal,stRoi:div(stDeal,stCost),stFee:div(stCost,gsv)};
+  };
+  const prodActions=(a,b,target,progress)=>{
+    const out=[];
+    if(target&&progress<timePct-0.03) out.push(`月进度 ${pct(progress)} 落后时间进度 ${pct(timePct)}，优先把预算集中到ROI达标的投放计划`);
+    else out.push(`月进度 ${pct(progress)} 基本跟上时间进度，维持主推计划稳定放量`);
+    out.push(a.gsv<b.gsv?`本周GSV环比${opsDeltaW(a.gsv,b.gsv)}，先复盘访客与转化率下滑渠道`:`本周GSV环比${opsDeltaW(a.gsv,b.gsv)}，复制本周高转化素材继续放量`);
+    if(a.brandCvr<b.brandCvr||a.catCvr<b.catCvr) out.push(`搜索词转化走弱（品牌词${opsPp(a.brandCvr,b.brandCvr)}、品类词${opsPp(a.catCvr,b.catCvr)}），补充五化评价与问大家并优化主图卖点`);
+    if(a.feeRate>0.4) out.push(`整体推广费率 ${pct(a.feeRate)} 高于40%目标，压降低投产计划，保ROI后再放量`);
+    else if(a.stRoi&&a.stRoi<2.3) out.push(`站内ROI ${a.stRoi.toFixed(2)} 低于2.3，先调人群与出价，暂缓加预算`);
+    return out.slice(0,3);
+  };
+  featured.forEach(name=>{
+    const targetT=(((D.product_targets||{}).months||{})[ym]||{})[name]||0;
+    const prDaily=(((D.prod_report||{})[name]||{}).daily)||{};
+    const mtdG=sum(mtd,d=>num((prDaily[d]||{}).gsv));
+    const a=prodAgg(name,cur), b=prodAgg(name,prev), progress=div(mtdG,targetT);
+    const detail=`猫红总目标 ${targetT?fmtW(targetT):'—'}，截至${day}号GSV ${fmtW(mtdG)}，完成 ${targetT?pct(progress):'—'}，时间进度 ${pct(timePct)}；本周GSV ${fmtW(a.gsv)}（${opsDeltaW(a.gsv,b.gsv)}），访客 ${fmt0(a.vis)}，客单 ¥${a.aov.toFixed(2)}，支付转化 ${pct(a.cvr)}，退款率 ${pct(a.refundRate)}；品牌词访客 ${fmt0(a.brandV)}/转化 ${pct(a.brandCvr)}，品类词访客 ${fmt0(a.catV)}/转化 ${pct(a.catCvr)}；站内费比 ${pct(a.stFee)}，站外付费GSV占比 ${pct(a.offRate)}，整体推广费率 ${pct(a.feeRate)}；类目排名 —。`;
+    add(`<p><b>${esc(name)}</b>：${esc(detail)}</p>`,`${name}：${detail}`);
+    prodActions(a,b,targetT,progress).forEach(addAction);
+  });
+
+  const chTitle={'小红书':'1.2 小红书','腾讯UD':'1.3 腾讯UD','微博':'1.4 微博','B站':'1.5 B站'};
+  outNames.forEach(n=>{
+    const cc=outC[n], pp=outP[n], mm=outM[n], tt=(t.out||{})[n]||{cost:0,roi:0};
+    const prog=tt.cost?div(mm.cost,tt.cost):0, notes=[];
+    if(tt.roi&&cc.roi<tt.roi) notes.push(`ROI ${cc.roi.toFixed(2)}低于目标 ${tt.roi.toFixed(2)}，清理低效素材与人群`);
+    if(tt.cost&&prog<timePct-0.05) notes.push(`消耗进度 ${pct(prog)}落后时间进度 ${pct(timePct)}，素材审核恢复后按日递增`);
+    if(!notes.length) notes.push('保持高ROI计划预算稳定，复制跑量素材继续放量');
+    add(`<h4>${chTitle[n]}</h4>`);
+    addP(`${n}：本周消耗 ${fmtW(cc.cost)}、成交 ${fmtW(cc.deal)}、ROI ${cc.roi.toFixed(2)}（上周 ${pp.roi.toFixed(2)}）；本月消耗 ${fmtW(mm.cost)}，进度 ${pct(prog)}，目标ROI ${tt.roi?tt.roi.toFixed(2):'—'}。${notes.join('；')}。`);
+    addAction(notes.join('；')+'。');
+  });
+  add('<h3>2. 内容 / 3. 活动CRM / 4. 直播 / 5. 客服</h3>');
+  addP('以上模块沿用长期周报原结构，源表暂未提供自动字段，保留在飞书周报中手工补充；本模板已自动覆盖目标进度、天猫店铺、核心单品、站外渠道、优化动作与策略。');
+  const html=lines.join('');
+  return {title,sub,html,text:plain.join('\n'),strategy};
 }
 function prevMonth(ym){const y=+ym.slice(0,4),m=+ym.slice(5,7);const py=m===1?y-1:y,pm=m===1?12:m-1;return `${py}-${String(pm).padStart(2,'0')}`;}
 function opsDailyDoc(date){ return opsReportDoc('daily',date); }
@@ -1096,26 +1232,27 @@ function renderReports(){
   const kindName=(tabs.find(t=>t[0]===curReport)||[])[1]||'日报';
   let h='<div class="card"><div class="card-head"><h2>运营'+kindName+'</h2><span class="hint">目标进度 / GSV环比 / L2 / 搜索词 / 站内站外消耗</span><span class="spacer"></span><button class="btn sm" id="copyReport">⧉ 复制'+kindName+'</button></div>';
   h+='<div class="tabs" style="margin-bottom:12px">'+tabs.map(([k,n])=>`<button class="tab ${curReport===k?'active':''}" data-report="${k}">${n}</button>`).join('')+'</div>';
-  h+=`<div class="toolbar" style="margin-bottom:12px"><span class="hint">时间以页面顶部「时间范围」为准 · 日报=对比昨日 · 周报=自然周对比上周 · 月报=本月累计对比上月</span></div>`;
+  h+=`<div class="toolbar" style="margin-bottom:12px"><span class="hint">时间以页面顶部「时间范围」为准 · 日报=对比昨日 · 周报=周六~周五对比上周六~周五 · 月报=本月累计对比上月</span></div>`;
   h+=`<div class="rp-doc" id="reportOut">${doc?doc.html:'<div class="empty">该日期暂无店铺日报数据</div>'}</div></div>`;
   $('#page-reports').innerHTML=h;
 }
 function renderCollab(){
   const end=rangeDates.slice(-1)[0]||curAnchor;
   const kind=collabKind==='monthly'?'monthly':'weekly';
-  const doc=opsReportDoc(kind,end);
+  // 周报按长期周报模板（周六~周五）自动取数；月报沿用统一运营月报口径
+  const doc=kind==='weekly'?weeklyTemplateDoc(end):opsReportDoc(kind,end);
   collabText=doc?doc.text:'';
   const kindName=kind==='monthly'?'月报':'周报';
-  let strategy=[];
-  if(doc){
+  let strategy=doc&&doc.strategy?doc.strategy.slice():[];
+  if(!strategy.length&&doc){
     const ls=doc.text.split('\n');
     const s=ls.findIndex(x=>x.indexOf('优化动作')>=0);
     if(s>=0){
       const e=ls.findIndex((x,i)=>i>s&&(x.indexOf('站外各渠道消耗')>=0||x.indexOf('站外合计')>=0));
-      strategy=ls.slice(s,e<0?undefined:e).filter(Boolean);
+      strategy=ls.slice(s,e<0?undefined:e).filter(Boolean).map(x=>x.replace(/^优化动作：/,''));
     }
   }
-  let h=`<div class="note">自动拉取看板数据生成${kindName}协作初稿（周=自然周对比上周，月=本月累计对比上月）· 含优化动作与策略 · 可一键复制粘贴到飞书/金山文档继续协作。</div>`;
+  let h=`<div class="note">自动拉取看板数据生成${kindName}协作初稿（周=周六~周五对比上周六~周五，月=本月累计对比上月）· 按长期周报模板自动分析各品维度并写优化动作与策略 · 可一键复制粘贴到飞书/金山文档继续协作。</div>`;
   h+=`<div class="card"><div class="card-head"><h2>协作${kindName}（自动拉取）</h2><span class="hint">时间取顶部范围末日 ${end||'—'} · 数据源：店铺日报 / 单品日报 / 单品监控 / 目标表</span><span class="spacer"></span><button class="btn sm" id="copyCollab">⧉ 复制${kindName}</button></div>`;
   h+=`<div class="tabs" style="margin-bottom:12px">${[['weekly','周报'],['monthly','月报']].map(([k,n])=>`<button class="tab ${kind===k?'active':''}" data-collab="${k}">${n}</button>`).join('')}</div>`;
   h+=`<div class="rp-doc" id="collabOut">${doc?doc.html:'<div class="empty">该日期暂无可用数据</div>'}</div></div>`;
