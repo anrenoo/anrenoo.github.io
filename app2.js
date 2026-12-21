@@ -1,6 +1,6 @@
 /* EHD 猫红店铺经营分析 · 直接读取真实数据 */
 'use strict';
-const D = window.__EHD_DATA__ || {shop:{},prod_daily:{},period_data:{},ch_daily:{},targets:{months:{}},hourly:{shop:{},products:{},traffic:{},promo:{},meta:{range:[],records:0}}};
+const D = window.__EHD_DATA__ || {shop:{},prod_daily:{},period_data:{},ch_daily:{},targets:{months:{}},realtime:{shop:{fields:[],dates:{},today:{}},products:{},meta:{dateRange:[],records:0,sections:0}}};
 
 /* ===== 访问密码：前端简单保护，仅防普通访问；改密码只改这一行 ===== */
 const SITE_PASSWORD='ehd888';
@@ -49,14 +49,14 @@ let alertRules=loadAlertRules();
 function saveAlertRules(){
   try{if(window.localStorage) window.localStorage.setItem('ehd_alert_rules',JSON.stringify(alertRules));}catch(err){}
 }
-let curGran='day';              // hour | day | week | month
+let curGran='day';              // realtime | day | week | month
 let curAnchor='';               // 锚点日期 YYYY-MM-DD
 let rangeStart='', rangeEnd=''; // 当前范围
 let rangeDates=[];              // 当前范围内的有数据日期
 
 /* 三个分析板块各自独立的时间范围状态 */
 const BOARDS=['overview','products','ads'];
-const GRAN_NAME={hour:'小时',day:'日',week:'周',month:'月'};
+const GRAN_NAME={realtime:'实时累计',day:'日',week:'周',month:'月'};
 const R={};
 BOARDS.forEach(b=>R[b]={gran:'day',anchor:'',start:'',end:'',dates:[],custom:false,popOpen:false});
 let dpYear=0, dpMonth=0, dpDay=0, dpStart='', dpEnd='', dpPicking=false, dpRangeMode=false, dpTrigger=null, dpGran='day';
@@ -82,32 +82,33 @@ function months(){
 function fmtDate(dt){ return dt.getFullYear()+'-'+pad2(dt.getMonth()+1)+'-'+pad2(dt.getDate()); }
 function pad2(n){ return String(n).padStart(2,'0'); }
 function todayStr(){ return fmtDate(new Date()); }   // 当天日期：日期选择器以此为上界，未来日期不可选
-/* 小时粒度：key 统一为 YYYY-MM-DD HH:00，源表可兼容 T 或 / 格式 */
-function normDateOnly(v){
-  const m=String(v||'').trim().replace(/\//g,'-').match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  return m?m[1]+'-'+pad2(+m[2])+'-'+pad2(+m[3]):'';
+/* 实时累计：金山「每日数据（实时）」源表 -> D.realtime，日期键统一 YYYY-MM-DD */
+function realtimeData(){ return D.realtime||{shop:{fields:[],dates:{},today:{}},products:{},meta:{dateRange:[],records:0}}; }
+function realtimeSections(){
+  const rt=realtimeData();
+  return [rt.shop].concat(Object.values(rt.products||{})).filter(Boolean);
 }
-function normalizeHourKey(v){
-  const s=String(v||'').trim().replace('T',' ').replace(/\//g,'-');
-  let m=s.match(/^(\d{4}-\d{1,2}-\d{1,2})[ ](\d{1,2})(?::?\d{2})?/);
-  if(m) return normDateOnly(m[1])+' '+pad2(+m[2])+':00';
-  const d=normDateOnly(s);
-  return d?d+' 00:00':'';
-}
-function hourKey(ds,h){ return normDateOnly(ds)+' '+pad2(h)+':00'; }
-function nowHourKey(){ const d=new Date(); return fmtDate(d)+' '+pad2(d.getHours())+':00'; }
-function addHours(ds,n){
-  const k=normalizeHourKey(ds); if(!k) return ds;
-  const d=new Date(k.slice(0,10)+'T00:00:00'); d.setHours(+k.slice(11,13)+n);
-  return fmtDate(d)+' '+pad2(d.getHours())+':00';
-}
-function allHours(){
-  const s=new Set(), hy=D.hourly||{};
-  [hy.shop,hy.traffic,hy.promo].forEach(o=>Object.keys(o||{}).forEach(k=>{const nk=normalizeHourKey(k);if(nk)s.add(nk);}));
-  Object.values(hy.products||{}).forEach(o=>Object.keys(o||{}).forEach(k=>{const nk=normalizeHourKey(k);if(nk)s.add(nk);}));
+function realtimeDates(){
+  const s=new Set();
+  realtimeSections().forEach(sec=>Object.keys(sec.dates||{}).forEach(d=>s.add(d)));
   return [...s].sort();
 }
-function latestHour(){ const a=allHours(); return a.length?a[a.length-1]:(latestDate()?latestDate()+' 00:00':''); }
+function latestRealtimeDate(){ const a=realtimeDates(); return a.length?a[a.length-1]:latestDate(); }
+function rtIsRate(field){ return /率|占比|客单价|时长|ROI/i.test(String(field||'')); }
+function rtVal(v,field){
+  if(v===undefined||v===null||v==='') return '—';
+  if(typeof v==='string') return v;
+  if(/率|占比/.test(String(field||''))) return num(v).toFixed(2)+'%';
+  if(/ROI/i.test(String(field||''))) return num(v).toFixed(2);
+  return fmt0(v);
+}
+function rtAgg(sec,dates,field){
+  if(!sec||!(sec.dates)) return undefined;
+  const vals=(dates||[]).map(d=>sec.dates[d]&&sec.dates[d][field]).filter(v=>v!==undefined&&v!==null&&v!=='');
+  if(!vals.length) return undefined;
+  if(rtIsRate(field)) return vals[vals.length-1];
+  return vals.reduce((a,v)=>a+num(v),0);
+}
 function addDays(ds,n){ const d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+n); return fmtDate(d); }
 function weekStart(ds){ const d=new Date(ds+'T00:00:00'); const w=(d.getDay()+6)%7; return addDays(ds,-w); }
 /* 周报专用：周六~周五为一周（模板周报 26年11.28-12.4 = 周六~周五） */
@@ -120,17 +121,17 @@ function clampDate(ds){
 /* 根据粒度/锚点或自定义起止日计算某个板块的范围 */
 function calcRangeFor(st){
   if(!st) return;
-  if(st.gran==='hour'){
-    st.anchor=normalizeHourKey(st.anchor)||latestHour();
+  if(st.gran==='realtime'){
+    st.anchor=st.anchor||latestRealtimeDate();
     if(st.custom&&st.start&&st.end){
-      st.start=normalizeHourKey(st.start)||st.start;
-      st.end=normalizeHourKey(st.end)||st.end;
-      st.anchor=st.end;
+      const s=st.start<=st.end?st.start:st.end;
+      const e=st.start<=st.end?st.end:st.start;
+      st.start=s; st.end=e; st.anchor=e;
     }else{
       if(!st.anchor){ st.dates=[]; st.start=st.end=''; return; }
-      st.start=st.end=st.anchor;
+      st.start=st.anchor.slice(0,7)+'-01'; st.end=st.anchor;
     }
-    st.dates=allHours().filter(h=>h>=st.start&&h<=st.end);
+    st.dates=realtimeDates().filter(d=>d>=st.start&&d<=st.end);
     return;
   }
   const all=allDates();
@@ -164,7 +165,7 @@ function rangeLabel(st){
   const s=st?st.start:rangeStart, e=st?st.end:rangeEnd;
   if(!s) return '无数据';
   if(st&&st.custom) return s===e?`${s} 单日（自定义）`:`${s} ~ ${e}（自定义）`;
-  if(gran==='hour') return s===e?`${s} 小时`:`${s} ~ ${e}（小时）`;
+  if(gran==='realtime') return `${s.slice(0,4)}年${+s.slice(5,7)}月 · 截至 ${e.slice(5).replace('-','/')}（实时累计）`;
   if(gran==='day') return `${s} 单日`;
   if(gran==='week') return `${s} ~ ${e}（自然周）`;
   return `${s.slice(0,4)}年${+s.slice(5,7)}月`;
@@ -251,7 +252,7 @@ function promoDatesFor(dates){
   let ds=all.filter(d=>d>=dates[0]&&d<=dates[dates.length-1]), fallback=false;
   if(!ds.length&&all.length){
     const last=all[all.length-1];
-    if(curGran==='day'||curGran==='hour') ds=[last];
+    if(curGran==='day'||curGran==='realtime') ds=[last];
     else if(curGran==='week'){const k=weekStart(last);ds=all.filter(d=>weekStart(d)===k);}
     else{const k=last.slice(0,7);ds=all.filter(d=>d.slice(0,7)===k);}
     fallback=true;
@@ -378,7 +379,7 @@ function rangeWidget(board){
   const st=R[board], label=rangeLabel(st);
   const pop=st.popOpen?`<div class="range-pop">
     <div class="rp-head"><b>独立选择时间范围</b><button type="button" class="rp-x" data-range-close="${board}">×</button></div>
-    <div class="rp-seg">${['day','week','month'].map(g=>`<button type="button" data-range-gran="${board}" data-gran="${g}" class="${st.gran===g&&!st.custom?'on':''}">${GRAN_NAME[g]}</button>`).join('')}</div>
+    <div class="rp-seg">${['realtime','day','week','month'].map(g=>`<button type="button" data-range-gran="${board}" data-gran="${g}" class="${st.gran===g&&!st.custom?'on':''}">${GRAN_NAME[g]}</button>`).join('')}</div>
     <div class="rp-row"><span>开始日期</span><input type="date" data-range-start="${board}" value="${esc(st.start||'')}"></div>
     <div class="rp-row"><span>截止日期</span><input type="date" data-range-end="${board}" value="${esc(st.end||'')}"></div>
     <div class="rp-hint">选开始日期后截止日期自动同步；改成不同日期即可自定义起止范围。</div>
@@ -485,45 +486,62 @@ function dailyGsvChart(dates, sr){
   }).join('');
   return `<svg class="gsv-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="总成交GSV每日趋势"><defs><linearGradient id="gsvArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(255,255,255,.38)"/><stop offset="100%" stop-color="rgba(255,255,255,0)"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#gsvArea)"/><path d="${line}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>${dots}</svg>`;
 }
-/* 小时数据接口：源表 -> D.hourly -> 顶部小时粒度；无数据时展示接口就绪提示 */
-function hourRangeKeys(board){
-  const st=R[board]||R.overview;
-  if(!st||st.gran!=='hour') return [];
-  const have=new Set(allHours());
-  return (st.dates||[]).filter(k=>have.has(k));
+/* 实时累计：金山源表 -> D.realtime -> 三个分析板块 */
+function rtFindField(fields,list){
+  const arr=list instanceof Array?list:[list];
+  for(const f of arr){ if((fields||[]).includes(f)) return f; }
+  return '';
 }
-function hourFlatSource(board){
-  const hy=D.hourly||{}, out={};
-  if(board==='products'){
-    Object.values(hy.products||{}).forEach(o=>Object.entries(o||{}).forEach(([k,rec])=>{
-      const nk=normalizeHourKey(k); if(!nk) return;
-      out[nk]=out[nk]||{};
-      Object.entries(rec||{}).forEach(([m,v])=>{ out[nk][m]=num(out[nk][m])+num(v); });
-    }));
-    return out;
-  }
-  if(board==='traffic') return hy.traffic||{};
-  return hy.shop||{};
+function rtSourceNote(){
+  const rt=realtimeData(), m=rt.meta||{};
+  return `<div class="hint">取数源表：<a href="${esc(m.url||'https://www.kdocs.cn/l/crRry1BQID9K')}" target="_blank" rel="noopener">${esc(m.source||'每日数据（实时）.xlsx')}</a> · 已解析 <b>${num(m.records)}</b> 条数值、<b>${num(m.sections)}</b> 个区块 · 当前累计至 <b>${esc((m.dateRange||[])[1]||'—')}</b></div>`;
 }
-function hourMetricKeys(board){
-  if(board==='products') return ['GSV','GMV','支付买家数','直通车费用'];
-  if(board==='traffic') return ['品牌词访客','品类词访客','搜索访客','支付买家数'];
-  return ['GSV','商品访客','支付买家数','直通车费用'];
-}
-function hourTable(board){
-  const src=hourFlatSource(board), keys=hourRangeKeys(board), mets=hourMetricKeys(board);
-  if(!keys.length) return '<div class="empty">当前小时范围没有小时数据</div>';
-  return `<div class="table-wrap"><table class="wide-table"><thead><tr><th>小时</th>${mets.map(m=>`<th>${esc(m)}</th>`).join('')}</tr></thead><tbody>`+
-    keys.map(k=>`<tr><td>${esc(k)}</td>${mets.map(m=>`<td>${fmt0((src[k]||{})[m])}</td>`).join('')}</tr>`).join('')+
+function rtShopMetricTable(st){
+  const sec=realtimeData().shop||{}, fields=(sec.fields||[]).filter(f=>f);
+  const dates=(st&&st.dates)||realtimeDates(), latest=dates[dates.length-1]||'';
+  if(!fields.length) return '<div class="empty">源表暂未填写指标行</div>';
+  return `<div class="table-wrap"><table class="wide-table rt-table"><thead><tr><th>指标</th><th>今日实时</th><th>本月累计</th><th>${esc(latest||'最新日')}</th></tr></thead><tbody>`+
+    fields.map(f=>`<tr><td class="rt-metric">${esc(f)}</td><td>${rtVal((sec.today||{})[f],f)}</td><td>${rtVal(rtAgg(sec,dates,f),f)}</td><td>${rtVal(latest&&(sec.dates[latest]||{})[f],f)}</td></tr>`).join('')+
     '</tbody></table></div>';
 }
-function hourInterfaceCard(board){
-  if(curGran!=='hour') return '';
-  const title=board==='products'?'单品小时数据':(board==='traffic'?'推流小时数据':'店铺小时数据');
-  if(!allHours().length){
-    return `<div class="card hour-card"><div class="card-head"><h2>${title}</h2><span class="hint">接口已就绪 · 等待导入</span></div><div class="hint">顶部时间条已支持小时粒度。把小时数据表整理为 <b>.data-ref/hour_source.json</b> 后重新运行 <b>parse2.py</b> 即可自动导入；当前暂无小时数据，下方仍按日级口径展示为空。</div></div>`;
-  }
-  return `<div class="card hour-card"><div class="card-head"><h2>${title}</h2><span class="hint">小时粒度 · ${esc(rangeLabel(R[board]||R.overview))}</span></div>${hourTable(board)}</div>`;
+function rtProductTable(st){
+  const rt=realtimeData(), dates=(st&&st.dates)||realtimeDates();
+  const list=Object.values(rt.products||{});
+  if(!list.length) return '<div class="empty">源表暂未填写商品区块</div>';
+  const fPay=rtFindField(list[0].fields,['支付金额']);
+  const fVisit=rtFindField(list[0].fields,['访客数总数','访客数']);
+  const fBuyer=rtFindField(list[0].fields,['支付买家数']);
+  const fConv=rtFindField(list[0].fields,['支付转化率']);
+  const fKey=rtFindField(list[0].fields,['关键词推广花费']);
+  const fAll=rtFindField(list[0].fields,['全站推广花费']);
+  const cols=[['商品',sec=>sec.name||sec.id||'—',false],
+    ['今日实时支付金额',sec=>sec.today&&fPay?sec.today[fPay]:undefined,false],
+    ['本月支付金额',sec=>fPay?rtAgg(sec,dates,fPay):undefined,false],
+    ['本月访客',sec=>fVisit?rtAgg(sec,dates,fVisit):undefined,false],
+    ['本月支付买家',sec=>fBuyer?rtAgg(sec,dates,fBuyer):undefined,false],
+    ['支付转化率',sec=>fConv?rtAgg(sec,dates,fConv):undefined,true],
+    ['关键词花费',sec=>fKey?rtAgg(sec,dates,fKey):undefined,false],
+    ['全站花费',sec=>fAll?rtAgg(sec,dates,fAll):undefined,false]];
+  return `<div class="table-wrap"><table class="wide-table rt-table"><thead><tr>${cols.map(c=>`<th>${esc(c[0])}</th>`).join('')}</tr></thead><tbody>`+
+    list.map(sec=>`<tr>${cols.map((c,i)=>`<td${i===0?' class="rt-metric"':''}>${i===0?esc(c[1](sec)):rtVal(c[1](sec),c[0])}</td>`).join('')}</tr>`).join('')+
+    '</tbody></table></div>';
+}
+function rtTrafficTable(st){
+  const sec=realtimeData().shop||{}, dates=(st&&st.dates)||realtimeDates(), latest=dates[dates.length-1]||'';
+  const fields=(sec.fields||[]).filter(f=>/花费|访客|ROI|UD/i.test(f));
+  if(!fields.length) return '<div class="empty">源表暂未填写流量/推广指标行</div>';
+  return `<div class="table-wrap"><table class="wide-table rt-table"><thead><tr><th>指标</th><th>今日实时</th><th>本月累计</th><th>${esc(latest||'最新日')}</th></tr></thead><tbody>`+
+    fields.map(f=>`<tr><td class="rt-metric">${esc(f)}</td><td>${rtVal((sec.today||{})[f],f)}</td><td>${rtVal(rtAgg(sec,dates,f),f)}</td><td>${rtVal(latest&&(sec.dates[latest]||{})[f],f)}</td></tr>`).join('')+
+    '</tbody></table></div>';
+}
+function realtimeInterfaceCard(board){
+  if(curGran!=='realtime') return '';
+  const title=board==='products'?'单品实时累计':(board==='traffic'?'推流实时累计':'店铺实时累计');
+  const st=R[board]||R.overview, rt=realtimeData();
+  const records=num(rt.meta&&rt.meta.records);
+  const body=board==='products'?rtProductTable(st):(board==='traffic'?rtTrafficTable(st):rtShopMetricTable(st));
+  const hint=!records?'<div class="hint">接口已就绪 · 等待源表填数。源表结构已按店铺与商品区块接入，填数后重新拉取即可自动展示。</div>':'';
+  return `<div class="card rt-card"><div class="card-head"><h2>${title}</h2><span class="hint">${esc(rangeLabel(st))}</span></div>${hint}${rtSourceNote()}${body}</div>`;
 }
 
 function renderOverview(){
@@ -566,7 +584,7 @@ function renderOverview(){
     ['站内推广 ROI',stationRoi.toFixed(2),'店铺日报 · 淘内ROI（第19行）',stationRoi>=1.5?'good':stationRoi<1?'bad':'warn','店铺日报']
   ];
   const label=rangeLabel(st);
-  let h=hourInterfaceCard('overview')+`<div class="note"><b>${label}</b> · 范围 ${st.start||'—'} ~ ${st.end||'—'} · 店铺日级 <b>${sds.length}</b> 天 · 单品监控 <b>${pds.length}</b> 天${monTarget?` · 目标完成 <b>${pct(rate)}</b> · <b class="${gap>0?'up':'down'}">缺口 ${Math.abs(gap).toFixed(1)}pt</b>`:''}</div>`;
+  let h=realtimeInterfaceCard('overview')+`<div class="note"><b>${label}</b> · 范围 ${st.start||'—'} ~ ${st.end||'—'} · 店铺日级 <b>${sds.length}</b> 天 · 单品监控 <b>${pds.length}</b> 天${monTarget?` · 目标完成 <b>${pct(rate)}</b> · <b class="${gap>0?'up':'down'}">缺口 ${Math.abs(gap).toFixed(1)}pt</b>`:''}</div>`;
   h+=sourceBar([
     ['EHD猫红店铺日报','GSV（第8行 天猫GSV）/ 站内ROI（淘内ROI）/ 站外ROI（淘外ROI-折后）',(D.meta.shop_report_range||[]).join(' ~ ')+' · 日级'],
     ['EHD打品监控表 · 店铺总体','商品访客 / 支付买家数 / 支付转化率 / 加购人数',objRange(D.shop)+' · 日级'],
@@ -1031,7 +1049,7 @@ function renderProducts(){
   const top=productTopAgg(ds,10,end);
   const topTot=top.reduce((a,x)=>a+x.gsv,0);
   const allCnt=(D.meta&&D.meta.prod_report_products)||Object.keys(D.prod_report||{}).length;
-  let h=hourInterfaceCard('products')+`<div class="note"><b>${rangeLabel(st)}</b> · ${st.start} ~ ${st.end} · 猫红单品日报已合计 <b>${top.length}</b> 个商品（销售前十） · 当前范围 ${ds.length} 天</div>`;
+  let h=realtimeInterfaceCard('products')+`<div class="note"><b>${rangeLabel(st)}</b> · ${st.start} ~ ${st.end} · 猫红单品日报已合计 <b>${top.length}</b> 个商品（销售前十） · 当前范围 ${ds.length} 天</div>`;
   const targetMonth=(D.product_targets?.months||{})[end.slice(0,7)]||{};
   h+=sourceBar([
     ['猫红单品日报 · 数字序号产品 sheet','单品业绩 Top10（总成交GSV / 天猫GSV / 小红书GSV / 推广费率，按所选范围自动合计）',allCnt+' 个产品 · 日级'],
@@ -1188,7 +1206,7 @@ function renderTraffic(){
   const paidClicks=(fk,ck)=>ds.reduce((a,d)=>{const r=D.shop[d]||{},cpc=num(r[ck]);return a+(cpc?num(r[fk])/cpc:0);},0);
   const paidCvr=(fk,ck,vk)=>{const clk=paidClicks(fk,ck);return clk?ds.reduce((a,d)=>{const r=D.shop[d]||{},cpc=num(r[ck]);return a+num(r[vk])*(cpc?num(r[fk])/cpc:0);},0)/clk:0;};
   const kpi=(label,value,foot)=>`<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-foot">${foot}</div></div>`;
-  let h=hourInterfaceCard('traffic')+`<div class="note"><b>${rangeLabel(st)}</b> · ${st.start||'—'} ~ ${st.end||'—'} · 数据取自「EHD打品监控表」第一张表「店铺总体」 · 当前范围 ${ds.length} 天</div>`;
+  let h=realtimeInterfaceCard('traffic')+`<div class="note"><b>${rangeLabel(st)}</b> · ${st.start||'—'} ~ ${st.end||'—'} · 数据取自「EHD打品监控表」第一张表「店铺总体」 · 当前范围 ${ds.length} 天</div>`;
   h+=sourceBar([
     ['EHD打品监控表 · 店铺总体','流量分析（访客 / 买家 / 转化 / 加购 / 搜索词）',Object.keys(D.shop||{}).length+' 天 · 日级']
   ]);
@@ -1404,26 +1422,26 @@ function renderCollab(){
   $('#page-collab').innerHTML=h;
 }
 function renderData(){
-  const hy=D.hourly||{}, hr=(hy.meta&&hy.meta.range)||[];
+  const rt=realtimeData(), rm=rt.meta||{}, rr=(rm.dateRange||[]).join(' ~ ');
   let h='<div class="card"><h3>已接入数据</h3><div class="table-wrap"><table><thead><tr><th>数据表</th><th>记录数</th><th>范围</th></tr></thead><tbody>';
   h+=`<tr><td>店铺总体（日级）</td><td>${Object.keys(D.shop).length} 天</td><td>${D.meta.shop_range.join(' ~ ')}</td></tr>`;
   h+=`<tr><td>猫红单品日报产品明细</td><td>${(D.meta&&D.meta.prod_report_products)||Object.keys(D.prod_report||{}).length} 个</td><td>${(D.meta&&D.meta.prod_report_range||[]).join(' ~ ')}</td></tr>`;
   h+=`<tr><td>单品汇总分表</td><td>${productNames().length} 个</td><td>${productNames().join('、')}</td></tr>`;
   h+=`<tr><td>单品日报（月）</td><td>${Object.keys(D.period_data).length} 个月</td><td>${Object.keys(D.period_data).sort().join('、')}</td></tr>`;
   h+=`<tr><td>站外渠道（日级）</td><td>${Object.keys(D.ch_daily).length} 天</td><td>${(D.meta.ch_range||[]).join(' ~ ')}</td></tr>`;
-  h+=`<tr><td>小时数据（预留接口）</td><td>${allHours().length} 条</td><td>${hr.length?hr.join(' ~ '):'等待导入 .data-ref/hour_source.json'}</td></tr>`;
+  h+=`<tr><td>实时累计（每日数据·实时）</td><td>${num(rm.records)} 条 / ${num(rm.sections)} 个区块</td><td>${rr||'等待源表填数'}</td></tr>`;
   h+='</tbody></table></div></div>';
-  h+='<div class="card"><h3>数据更新方式</h3><div class="hint">这四份表是金山在线文档。更新数据后，重新导出/读取并运行 .data-ref/parse2.py 即可刷新数据集。本地系统会自动加载最新 dataset.json。</div></div>';
-  h+='<div class="card"><h3>小时数据导入接口</h3><div class="hint">已预留 <b>店铺总览 / 单品分析 / 推流分析</b> 三块小时接口。源表到位后，按下面结构整理为 <b>.data-ref/hour_source.json</b>，重新运行 <b>parse2.py</b> 与 <b>gen_datajs.py</b> 即可自动导入，无需改前端。</div><pre class="hour-schema">{\n  "hourly": {\n    "shop": {"2026-12-19 14:00": {"GSV": 12000, "商品访客": 500, "支付买家数": 30}},\n    "products": {"防脱防断洗发水": {"2026-12-19 14:00": {"GSV": 8000, "GMV": 9000}}},\n    "traffic": {"2026-12-19 14:00": {"品牌词访客": 120, "品类词访客": 80, "搜索访客": 200}},\n    "promo": {"2026-12-19 14:00": {"小红书": {"cost": 500, "gsv": 900, "roi": 1.8}}}\n  }\n}</pre></div>';
+  h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表。更新后运行 .data-ref/fetch_realtime.py、parse_realtime.py、parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
+  h+=`<div class="card"><h3>实时累计导入接口</h3><div class="hint">店铺总览 / 单品分析 / 推流分析三块页面已接入 <b>每日数据（实时）</b> 源表：店铺数据区块进入店铺总览与推流分析，商品区块进入单品分析。列「今日实时」单独展示，历史日期列按所选月份累计；比率/ROI/客单价类指标取最新日值，不求和。</div><div class="hint">源表：<a href="${esc(rm.url||'https://www.kdocs.cn/l/crRry1BQID9K')}" target="_blank" rel="noopener">每日数据（实时）</a> · 工作簿 ID <b>${esc(rm.fileId||'PaUNDNNRKxMKWhXHAaUyxxjS7s7eEhWSr')}</b></div></div>`;
   $('#page-data').innerHTML=h;
 }
 const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['推流分析','店铺总体 · 流量转化 · 站内投放 / 站外投放 · ROI'],alerts:['预警中心','分级待办清单'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','周/月数据自动拉取 · 优化动作与策略'],data:['数据管理','已接入数据表']};
 /* 时间条控制 + 每个板块独立浮窗 */
 function setBoardGran(board,g,noRender){
   const st=R[board];
-  if(!st||!['hour','day','week','month'].includes(g)) return;
+  if(!st||!['realtime','day','week','month'].includes(g)) return;
   st.gran=g; st.custom=false;
-  st.anchor=g==='hour'?(normalizeHourKey(st.anchor)||latestHour()):(st.anchor||st.end||latestDate());
+  st.anchor=g==='realtime'?(st.anchor||st.end||latestRealtimeDate()):(st.anchor||st.end||latestDate());
   if(g==='month'&&st.anchor) st.anchor=st.anchor.slice(0,7)+'-01';
   calcRangeFor(st);
   if(!noRender) renderAll();
@@ -1439,7 +1457,7 @@ function applyBoardRange(board,s,e,custom,noRender){
 function resetBoardLatest(board,noRender){
   const st=R[board];
   if(!st) return;
-  st.custom=false; st.anchor=latestDate();
+  st.custom=false; st.anchor=st.gran==='realtime'?latestRealtimeDate():latestDate();
   calcRangeFor(st); st.popOpen=false;
   if(!noRender) renderAll();
 }
@@ -1447,7 +1465,7 @@ function applyBoardAnchor(board,v){
   const st=R[board];
   if(!st||!v) return;
   st.custom=false; st.gran=curGran;
-  st.anchor=curGran==='hour'?(normalizeHourKey(v)||v):(curGran==='month'?v.slice(0,7)+'-01':v);
+  st.anchor=curGran==='month'?v.slice(0,7)+'-01':v;
   calcRangeFor(st);
 }
 function toggleRangePop(board){
@@ -1487,11 +1505,11 @@ function positionDatePop(){
 function openDatePop(trigger){
   dpTrigger=trigger||$('#datePick');
   const g=dpTrigger&&dpTrigger.dataset?dpTrigger.dataset.gran:'';
-  dpGran=['hour','day','week','month'].includes(g)?g:curGran;
-  const base=curGran==='hour'?(normalizeHourKey(curAnchor)||latestHour()||(latestDate()?latestDate()+' 00:00':'')):(curAnchor||latestDate()||'');
+  dpGran=['realtime','day','week','month'].includes(g)?g:curGran;
+  const base=curAnchor||latestDate()||'';
   dpYear=+(base.slice(0,4)||new Date().getFullYear());
   dpMonth=+(base.slice(5,7)||new Date().getMonth()+1);
-  dpDay=dpGran==='hour'?(+(normalizeHourKey(base)||'').slice(8,10)||new Date().getDate()):0;
+  dpDay=0;
   dpStart=rangeStart||base; dpEnd=rangeEnd||base; dpPicking=false; dpRangeMode=false;
   renderDatePop();
   const pop=$('#datePop'); if(pop) pop.hidden=false;
@@ -1503,16 +1521,14 @@ function closeDatePop(){
 }
 function renderDatePop(){
   const title=$('#dpMonthTitle');
-  if(title) title.textContent = dpGran==='hour'
-    ? dpYear+'年 '+pad2(dpMonth)+'月 '+pad2(dpDay)+'日 小时'
-    : (dpGran==='week'
+  if(title) title.textContent = dpGran==='week'
       ? (dpStart?dpStart.slice(0,4)+'年 第'+weekNo(dpStart)+'周':dpYear+'年')
-      : dpYear+'年 '+pad2(dpMonth)+'月');
-  const head=$('#dpHeadTitle'); if(head) head.textContent=dpGran==='hour'?'选择小时':(dpGran==='day'?'选择日期':(dpGran==='week'?'选择周':'选择月份'));
+      : dpYear+'年 '+pad2(dpMonth)+'月';
+  const head=$('#dpHeadTitle'); if(head) head.textContent=dpGran==='realtime'?'选择实时累计截止日':(dpGran==='day'?'选择日期':(dpGran==='week'?'选择周':'选择月份'));
   $$('#granSeg button').forEach(b=>b.classList.toggle('on',b.dataset.gran===dpGran));
   const week=$('#dpWeek'), grid=$('#dpGrid'), months=$('#dpMonths');
-  const isMonth=dpGran==='month', isHour=dpGran==='hour';
-  if(week) week.hidden=isMonth||isHour;
+  const isMonth=dpGran==='month';
+  if(week) week.hidden=isMonth;
   if(grid) grid.hidden=isMonth;
   if(months) months.hidden=!isMonth;
   if(isMonth){
@@ -1522,15 +1538,6 @@ function renderDatePop(){
       const active=!!dpStart&&dpStart.slice(0,7)===ymdFrom(dpYear,m,1).slice(0,7);
       const future=ym>curYm;
       return `<button type="button" class="dp-month${active?' active':''}${future?' future':''}" data-month="${m}"${future?' disabled':''}>${m}月</button>`;
-    }).join('');
-  }else if(isHour){
-    const date=ymdFrom(dpYear,dpMonth,dpDay), nowH=nowHourKey();
-    if(grid) grid.innerHTML=Array.from({length:24},(_,i)=>{
-      const hk=hourKey(date,i), cls=['dp-cell','dp-hour'];
-      if(hk>nowH) cls.push('future');
-      if(dpStart&&dpEnd&&hk>dpStart&&hk<=dpEnd) cls.push('in-range');
-      if(hk===dpStart) cls.push('active');
-      return `<button type="button" class="${cls.join(' ')}" data-hour="${hk}"${hk>nowH?' disabled':''}>${pad2(i)}:00</button>`;
     }).join('');
   }else{
     const firstDow=(new Date(dpYear,dpMonth-1,1).getDay()+6)%7;
@@ -1572,6 +1579,9 @@ function pickDate(ds){
     }
     if(ds<dpStart){ dpEnd=dpStart; dpStart=ds; } else dpEnd=ds;
     dpPicking=false; applyDatePop(true,true);
+  }else if(dpGran==='realtime'){
+    dpStart=ds; dpEnd=ds; dpPicking=false;
+    applyDatePop(true,false);
   }else if(dpGran==='week'){
     dpStart=weekStart(ds); dpEnd=addDays(dpStart,6); dpPicking=false;
     applyDatePop(true,false);
@@ -1582,15 +1592,7 @@ function pickDate(ds){
   }
   renderDatePop();
 }
-function pickHour(hk){
-  hk=normalizeHourKey(hk); if(!hk||hk>nowHourKey()) return;
-  dpStart=dpEnd=hk; dpPicking=false; applyDatePop(true,false); renderDatePop();
-}
 function shiftDateMonth(delta){
-  if(dpGran==='hour'){
-    const d=new Date(dpYear,dpMonth-1,dpDay+delta);
-    dpYear=d.getFullYear(); dpMonth=d.getMonth()+1; dpDay=d.getDate(); renderDatePop(); return;
-  }
   const d=new Date(dpYear,dpMonth-1+delta,1);
   dpYear=d.getFullYear(); dpMonth=d.getMonth()+1;
   renderDatePop();
@@ -1611,7 +1613,7 @@ function applyDatePop(keepOpen,forceCustom){
   if(!keepOpen){ dpRangeMode=false; closeDatePop(); }
 }
 function clearDatePop(){
-  const latest=curGran==='hour'?latestHour():latestDate(); if(!latest) return;
+  const latest=curGran==='realtime'?latestRealtimeDate():latestDate(); if(!latest) return;
   applyGlobalRange(latest,latest,false);
   dpStart=dpEnd=latest; dpPicking=false; dpRangeMode=false;
   closeDatePop();
@@ -1624,12 +1626,12 @@ function setGlobalAnchor(v){
 function syncDateButton(){
   const txt=$('#datePickText'); if(!txt) return;
   const s=rangeStart||'', e=rangeEnd||'';
-  if(curGran==='hour'&&s) txt.textContent=s.replace(/-/g,'/');
+  if(curGran==='realtime'&&s) txt.textContent=(e||s).replace(/-/g,'/')+' 实时累计';
   else if(curGran==='week'&&s) txt.textContent=s.slice(0,4)+'年 第'+weekNo(s)+'周';
   else txt.textContent=(s&&e&&s!==e)?(s.replace(/-/g,'/')+' - '+e.replace(/-/g,'/')):((curAnchor||s||'').replace(/-/g,'/'));
 }
 function setGran(g){
-  if(!['hour','day','week','month'].includes(g)) return;
+  if(!['realtime','day','week','month'].includes(g)) return;
   dpGran=g;
   BOARDS.forEach(b=>setBoardGran(b,g,true));
   syncGlobalFrom(R.overview); renderAll();
@@ -1639,8 +1641,7 @@ function shiftPeriod(dir){
   const st=R.overview;
   if(!st||!st.anchor) return;
   let anchor=st.anchor;
-  if(curGran==='hour') anchor=addHours(anchor,dir);
-  else if(curGran==='day') anchor=addDays(anchor,dir);
+  if(curGran==='realtime'||curGran==='day') anchor=addDays(anchor,dir);
   else if(curGran==='week') anchor=addDays(anchor,dir*7);
   else{
     const y=+anchor.slice(0,4), m=+anchor.slice(5,7)+dir;
@@ -1689,7 +1690,6 @@ function bind(){
   bindDp('#dpNextYear',()=>shiftDateMonth(12));
   const grid=$('#dpGrid'); if(grid) grid.addEventListener('click',e=>{
     e.stopPropagation();
-    const h=e.target.closest('[data-hour]'); if(h){ pickHour(h.dataset.hour); return; }
     const b=e.target.closest('[data-date]'); if(b) pickDate(b.dataset.date);
   });
   const months=$('#dpMonths'); if(months) months.addEventListener('click',e=>{

@@ -73,7 +73,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .dp-cell.in-range{background:#cfe0ff;color:#2f62d8;font-weight:600}
 .dp-cell.active{background:var(--brand);color:#fff;font-weight:700}
 .dp-cell.future,.dp-month.future{color:#cbd1dc;background:#eef0f4;opacity:.7;cursor:not-allowed;text-decoration:line-through}
-.dp-cell.dp-hour{height:32px;font-size:12px}
 .dp-cell.future:hover,.dp-month.future:hover{background:#eef0f4}
 .dp-months[hidden],.dp-week[hidden],.dp-grid[hidden]{display:none}
 .dp-months{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
