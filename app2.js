@@ -34,7 +34,7 @@ const fmtW = n=>{const v=num(n);return Math.abs(v)>=10000?(v/10000).toFixed(1)+'
 const pct = v=>isFinite(v)?(num(v)*100).toFixed(1)+'%':'—';
 const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sortedDates = obj=>Object.keys(obj||{}).sort();
-let curPage='overview', curReport='daily', collabKind='weekly', collabText='', curProduct='', productSearch='', prodDaySel='', prodDaySearch='', prodDayDate='', prodDayText='', reportText='', focusAlertId='';
+let curPage='overview', curReport='daily', collabKind='weekly', collabText='', curProduct='', productSearch='', prodDaySel='', prodDaySearch='', prodDayDate='', prodDayText='', reportText='', aiText='', focusAlertId='';
 let alertIndex={};
 const DEFAULT_ALERT_RULES={stationWatch:2.2,stationUrgent:1.9,outWatch:1.9,outUrgent:1.6,salesWatch:10,salesUrgent:15,prodSlideDays:2};
 function loadAlertRules(){
@@ -1421,6 +1421,147 @@ function renderCollab(){
   h+='<div class="card" style="margin-top:14px"><h3>数据来源</h3><div class="hint">EHD猫红店铺日报 · EHD猫红单品日报 · EHD单品监控 · EHD月度目标进度（四份金山文档，已解析为本地数据集）</div></div>';
   $('#page-collab').innerHTML=h;
 }
+/* AI 策略建议端口：汇总全部数据源，输出可执行的策略方向。
+   口径：规则归因 + 全量源表证据，不臆造未提供的字段；每条建议都带来源与证据。 */
+function aiDataSources(){
+  const rt=realtimeData(), m=rt.meta||{};
+  return [
+    ['EHD猫红店铺日报',objRange(D.shop_report),'GSV / L2 / 站内ROI / 站外ROI / 站内站外消耗'],
+    ['猫红单品日报',objRange((((D.prod_report||{})['防脱防断洗发水']||{}).daily)||{}),'单品GSV / 推广费率 / 目标进度'],
+    ['EHD打品监控表',objRange(D.shop),'店铺总体流量 / 转化 / 搜索词 / 商品明细'],
+    ['站内投放（店铺日报）',objRange(D.shop_promo),'直通车 / 引力 / 全站 / 短视频'],
+    ['站外投放（店铺日报）',objRange(D.ch_spend),'小红书 / B站 / 抖音UD / 微博 / 腾讯'],
+    ['实时累计源表',(m.dateRange||[]).join(' ~ ')||'—',`${num(m.records)} 条数值 · ${num(m.sections)} 个区块`],
+    ['月度目标进度表',Object.keys(D.targets?.targets?.months||{}).join('、')||'—','GSV / L2 / 费比 / 站外目标'],
+    ['预警规则',Object.keys(alertRules).length+' 项','站内 / 站外ROI · 销售下滑 · 单品连续下滑']
+  ];
+}
+function aiAdviceDoc(end){
+  end=end||rangeDates.slice(-1)[0]||latestDate();
+  if(!end) return null;
+  const ym=end.slice(0,7), day=+end.slice(8,10);
+  const monthDays=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();
+  const mds=Object.keys(D.shop||{}).filter(d=>d.slice(0,7)===ym&&d<=end).sort();
+  if(!mds.length) return null;
+  const t=OPS_TARGETS[ym]||{gsv:0,l2:0,stationRoi:0,feeRate:0.4,out:{}};
+  const sr=D.shop_report||{};
+  const gsvOf=d=>num(sr[d]&&sr[d].GSV)||num(D.shop[d]&&D.shop[d].GSV);
+  const mtdGsv=mds.reduce((a,d)=>a+gsvOf(d),0);
+  const timePct=Math.min(1,day/monthDays), pace=t.gsv?mtdGsv/t.gsv:0;
+  const remain=Math.max(0,monthDays-day), dailyNeed=remain?Math.max(0,t.gsv-mtdGsv)/remain:0;
+  const l2=mtdGsv?mds.reduce((a,d)=>a+gsvOf(d)*num(sr[d]&&sr[d].l2Rate),0)/mtdGsv:0;
+  const promo=promoMetrics(mds), stRoi=promo.roi;
+  const outMap={'小红书':'小红书','B站':'B站','微博':'微博','腾讯UD':'腾讯'};
+  const outStats=Object.keys(outMap).map(name=>{
+    const ch=outMap[name], tg=(t.out||{})[name]||{cost:0,roi:0};
+    let cost=0,deal=0;
+    mds.forEach(d=>{const r=D.ch_spend[d]&&D.ch_spend[d][ch];if(r){cost+=num(r.cost);deal+=num(r.gsv);}});
+    return {name,cost,deal,roi:cost?deal/cost:0,target:num(tg.roi),budget:num(tg.cost),progress:num(tg.cost)?cost/num(tg.cost):0};
+  });
+  const outCost=outStats.reduce((a,x)=>a+x.cost,0), outDeal=outStats.reduce((a,x)=>a+x.deal,0);
+  const totalCost=num(promo['站内总费用'])+outCost, feeRate=mtdGsv?totalCost/mtdGsv:0;
+  const sumField=(ds,k)=>ds.reduce((a,d)=>a+num(D.shop[d]&&D.shop[d][k]),0);
+  const c7=mds.slice(-7), p7=mds.slice(-14,-7);
+  const brandV=sumField(c7,'品牌词访客'), brandG=sumField(c7,'品牌词成交');
+  const catV=sumField(c7,'品类词访客'), catG=sumField(c7,'品类成交');
+  const pBrandV=sumField(p7,'品牌词访客'), pCatV=sumField(p7,'品类词访客');
+  const m=metrics(mds), top=productTopAgg(mds,10,end);
+  const alerts=alertsOf(mds,{gran:'month',anchor:end,custom:false,start:mds[0],end,dates:mds});
+  const rt=realtimeData(), rtShop=rt.shop||{}, rtMeta=rt.meta||{};
+  const rtToday=rtShop.today||{}, rtDates=(rtMeta.columns||[]).filter(d=>d>=mds[0]&&d<=end);
+  const rtLast=rtDates.length?(rtShop.dates||{})[rtDates[rtDates.length-1]]||{}:{};
+  const rtCumField=f=>rtDates.reduce((a,d)=>a+num((rtShop.dates||{})[d]&&rtShop.dates[d][f]),0);
+  const rtPick=(o,keys)=>{const k=keys.find(x=>o[x]!==undefined&&o[x]!==null&&o[x]!=='');return k?o[k]:undefined;};
+  const rtLive=(keys,todayKeys)=>{
+    const tv=rtPick(rtToday,todayKeys||keys);
+    return (tv!==undefined&&num(tv)>0)?tv:rtPick(rtLast,keys);
+  };
+  const rtTodayGsv=rtLive(['猫红总GSV','支付金额']);
+  const rtLiveLabel=(rtPick(rtToday,['猫红总GSV','支付金额'])!==undefined&&num(rtPick(rtToday,['猫红总GSV','支付金额']))>0)
+    ?'今日实时':(rtDates.length?`最新日（${rtDates[rtDates.length-1]}）`:'最新日');
+  const rtCumGsv=rtCumField('猫红总GSV')||rtCumField('支付金额');
+  const rtVisit=rtLive(['访客数']);
+  const rtKeyCost=rtLive(['关键词推广花费']);
+  const rtKeyRoi=rtLive(['关键词ROI']);
+  const items=[];
+  const add=(level,title,evidence,action,sources,impact)=>items.push({level,title,evidence,action,sources,impact});
+  const paceGap=(pace-timePct)*100;
+  add(paceGap<-3?'P0':'P1','目标节奏：'+(paceGap<-3?'落后时间进度，需集中资源补缺口':'基本跟上时间进度，维持节奏并放大优势'),
+    `截至${day}号总成交GSV ${fmtW(mtdGsv)} / 目标 ${fmtW(t.gsv)}，完成 ${pct(pace)}，时间进度 ${pct(timePct)}（${paceGap>=0?'领先':'落后'} ${Math.abs(paceGap).toFixed(1)}pt）；缺口 ${fmtW(Math.max(0,t.gsv-mtdGsv))}，剩余 ${remain} 天日均需 ${fmtW(dailyNeed)}。`,
+    paceGap<-3
+      ? `把新增预算与主图/关键词资源集中到 Top3 高ROI单品；冻结 ROI < ${num(alertRules.stationWatch).toFixed(2)} 的站内长尾计划，优先补齐日均 ${fmtW(dailyNeed)} 的缺口。`
+      : `保持当前主推计划稳定放量，按 ROI 达标优先级追加预算；每周复核日均缺口是否扩大。`,
+    ['店铺日报','月度目标进度表'],`预计月底 GSV ${fmtW(pace?mtdGsv/timePct:mtdGsv)}`);
+  const l2Gap=(num(t.l2)-l2)*100, feeGap=(feeRate-num(t.feeRate))*100;
+  add((l2Gap>1||feeGap>0.2)?'P0':'P1','利润结构：'+(l2Gap>1?'L2低于目标，先保利润再放量':'利润基本达标，继续优化结构'),
+    `L2利润率 ${pct(l2)}（目标 ${pct(t.l2)}，差 ${l2Gap.toFixed(1)}pt）；全店费比 ${pct(feeRate)}（目标 ${pct(t.feeRate)}，${feeGap>0?'高':'低'} ${Math.abs(feeGap).toFixed(1)}pt）；推广费 ${fmtW(totalCost)} / GSV ${fmtW(mtdGsv)}。`,
+    `优先提升高毛利主推品成交占比；压降低投产长尾计划，把推广费率控制在 ${pct(t.feeRate)} 以内。L2 未达标前不盲目全面加预算。`,
+    ['店铺日报','站外投放','目标表'],`L2 每提升 1pt ≈ 月利润 +${fmtW(mtdGsv*0.01)}`);
+  const tools=[['直通车','直通车费用','直通车成交'],['引力魔方','引力费用','引力成交'],['全站推广','全站费用','全站成交'],['超级短视频','短视频费用','短视频成交']]
+    .map(([name,ck,gk])=>({name,cost:num(promo[ck]),deal:num(promo[gk]),roi:num(promo[ck])?num(promo[gk])/num(promo[ck]):0}));
+  const lowTools=tools.filter(x=>x.cost>0&&x.roi<num(t.stationRoi));
+  const bestTool=tools.filter(x=>x.cost>0).sort((a,b)=>b.roi-a.roi)[0];
+  add(lowTools.length?'P0':'P1','站内投放：'+(lowTools.length?'低效计划先调人群与出价':'整体达标，可稳步放量'),
+    `站内投产 ${stRoi.toFixed(2)}（目标 ${num(t.stationRoi).toFixed(2)}）；${tools.map(x=>`${x.name} ROI ${x.roi.toFixed(2)}`).join(' · ')}。`,
+    `${lowTools.length?`${lowTools.map(x=>x.name).join('、')}ROI低于目标，先调人群/出价并暂缓加预算。`:'达到目标区间，按周递增 10%~15% 预算。'}${bestTool?`${bestTool.name} ROI ${bestTool.roi.toFixed(2)} 最高，作为增量预算首选池。`:''}`,
+    ['店铺日报·站内投放'],`站内目标 ROI ${num(t.stationRoi).toFixed(2)}`);
+  const lowOut=outStats.filter(x=>x.target&&x.roi<x.target);
+  const slowOut=outStats.filter(x=>x.budget&&x.progress<timePct-0.05);
+  add(lowOut.length?'P0':'P1','站外渠道：'+(lowOut.length?'ROI未达标的渠道先优化素材与人群':'ROI达标，按进度稳放'),
+    outStats.map(x=>`${x.name} 消耗 ${fmtW(x.cost)} / 进度 ${pct(x.progress)} / ROI ${x.roi.toFixed(2)}（目标 ${x.target.toFixed(2)}）`).join('；')+`；站外整体 ROI ${(outDeal/(outCost||1)).toFixed(2)}。`,
+    `${lowOut.length?`${lowOut.map(x=>x.name).join('、')}ROI未达标，先做素材与人群A/B测试，不盲目追消耗进度。`:'维持高ROI计划预算稳定，复制跑量素材继续放量。'}${slowOut.length?`${slowOut.map(x=>x.name).join('、')}消耗进度落后时间进度，素材恢复后按日递增。`:''}`,
+    ['店铺日报·站外投放','站外目标表'],`站外目标消耗 ${fmtW(outStats.reduce((a,x)=>a+x.budget,0))}`);
+  const top1=top[0], second=top.filter(x=>x.progress>=timePct*100&&x.promoRate<0.3).slice(0,2);
+  const risk=top.filter(x=>x.promoRate>0.45&&x.progress<timePct*100).slice(0,2);
+  add('P1','单品打法：头部保量 + 第二曲线加码',
+    `Top10 合计 ${fmtW(top.reduce((a,x)=>a+x.gsv,0))}；${top1?`${top1.name} 占 ${pct(top1.gsv/(top.reduce((a,x)=>a+x.gsv,0)||1))}、推广费率 ${pct(top1.promoRate)}、月进度 ${pct(top1.progress/100)}`:'暂无Top10数据'}。${second.length?`${second.map(x=>`${x.name} 进度 ${pct(x.progress/100)}/费率 ${pct(x.promoRate)}`).join('；')} 可作为第二增长曲线。`:''}`,
+    `${top1?`${top1.name}先保ROI再放量，不当成无差别加预算对象。`:''}${second.length?`${second.map(x=>x.name).join('、')}进度超前且费率低，追加预算与主图资源。`:''}${risk.length?`${risk.map(x=>x.name).join('、')}高费率且进度落后，先优化转化与评价再放量。`:''}`,
+    ['猫红单品日报','商品目标表'],`Top10 目标合计 ${fmtW(top.reduce((a,x)=>a+x.target,0))}`);
+  const brandCvr=brandV?brandG/brandV:0, catCvr=catV?catG/catV:0;
+  const brandTrend=brandV&&pBrandV?(brandV-pBrandV)/pBrandV:0, catTrend=catV&&pCatV?(catV-pCatV)/pCatV:0;
+  add(catCvr<brandCvr?'P1':'P2','搜索流量：品牌词稳盘，品类词提效',
+    `近7天品牌词访客 ${fmt0(brandV)}（较前7天 ${(brandTrend*100).toFixed(1)}%）/ 访客成交比 ${brandCvr.toFixed(2)}；品类词访客 ${fmt0(catV)}（${(catTrend*100).toFixed(1)}%）/ 访客成交比 ${catCvr.toFixed(2)}；整体支付转化 ${pct(m.cvr)}。`,
+    `品牌词维持现有出价与承接；品类词${catCvr<brandCvr?'访客成交比偏低，优先补评价/问大家并优化主图卖点，再考虑加访问量':'表现健康，可复制高转化词根扩量'}。免费GSV占比同步监控，避免付费流量挤占免费承接。`,
+    ['EHD打品监控·店铺总体'],`搜索成交 ${fmtW(brandG+catG)}`);
+  const rtHas=num(rtMeta.records)>0;
+  add(rtHas?'P1':'P2','实时累计：'+(rtHas?'用今日实时校验当日投放节奏':'源表已接入，等待填数'),
+    rtHas
+      ? `${rtLiveLabel}：猫红GSV ${rtTodayGsv!==undefined?fmtW(rtTodayGsv):'—'}、访客 ${rtVisit!==undefined?fmt0(rtVisit):'—'}、关键词推广花费 ${rtKeyCost!==undefined?fmtW(rtKeyCost):'—'}、关键词ROI ${rtKeyRoi!==undefined?num(rtKeyRoi).toFixed(2):'—'}；截至${day}号累计猫红GSV ${fmtW(rtCumGsv)}。`
+      : `实时累计源表已解析 ${num(rtMeta.sections)} 个区块，当前 ${num(rtMeta.records)} 条数值；填数后自动进入策略归因。`,
+    rtHas
+      ? `若今日实时GSV低于近7日均值，先检查关键词/精准人群/全站的花费与ROI是否同步下滑；哪一处 ROI 低于目标，就先调该计划，不用全店一刀切。`
+      : `保持源表按日填写「今日实时」与历史日期列，填数后重新拉取即可自动更新策略。`,
+    ['每日数据（实时）'],`实时记录 ${num(rtMeta.records)} 条`);
+  const red=alerts.filter(a=>a.lv==='red').length, amber=alerts.filter(a=>a.lv==='amber').length;
+  add(red?'P0':(amber?'P1':'P2'),'风险处理：'+(red?'存在紧急预警，先处理再放量':(amber?'存在关注级预警，边处理边推进':'风险可控')),
+    alerts.length?alerts.slice(0,4).map(a=>`${a.lv==='red'?'紧急':'关注'}：${a.t}`).join('；'):'当前范围无紧急/关注级预警。',
+    red?`优先处理红色预警项，处理完成前暂停对应渠道/单品加预算。`:`按预警中心逐条查计划与转化，处理后再追加预算。`,
+    ['预警中心'],`红 ${red} / 黄 ${amber}`);
+  add('P2','数据链路：保持全量日更，避免伪列混入',
+    `所有日级源表末日 ${mds[mds.length-1]}；单品分表 ${num(D.meta&&D.meta.product_count)} 个；实时累计 ${num(rtMeta.records)} 条；12/21 起的 0 / #DIV/0! 公式伪列已按 DATA_CAP 截断。`,
+    `每日按 SOP 全量拉取店铺日报、猫红单品日报、打品监控、实时累计源表；不要只补截图中的单个商品。`,
+    ['数据管理','数据更新流程'],`覆盖 ${mds.length} 天`);
+  const stats=[['目标完成',pct(pace)],['时间进度',pct(timePct)],['站内ROI',stRoi.toFixed(2)],['站外ROI',(outDeal/(outCost||1)).toFixed(2)],['实时记录',fmt0(rtMeta.records)],['预警',red+amber+' 项']];
+  const sourceRows=aiDataSources().map(([n,r,u])=>`<tr><td>${esc(n)}</td><td>${esc(r)}</td><td>${esc(u)}</td></tr>`).join('');
+  const html=`<div class="note">AI 策略端口基于 <b>店铺日报 / 猫红单品日报 / EHD打品监控 / 站内站外投放 / 实时累计源表 / 目标表 / 预警规则</b> 自动归因，每条建议均附证据与来源；不臆造源表未提供的字段。</div>`+
+    `<div class="ai-hero">${stats.map(([l,v])=>`<div class="ai-stat"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('')}</div>`+
+    `<div class="card ai-card"><div class="card-head"><h2>策略方向（自动生成 · 按优先级排序）</h2><button type="button" class="btn sm" id="copyAi">复制策略简报</button></div><div class="ai-list">`+
+    items.map(x=>`<div class="ai-item ${x.level}"><div class="ai-head"><span class="ai-tag ${x.level}">${x.level}</span><b>${esc(x.title)}</b><span class="ai-impact">${esc(x.impact)}</span></div><div class="ai-evidence"><b>证据</b>${esc(x.evidence)}</div><div class="ai-action"><b>策略方向</b>${esc(x.action)}</div><div class="ai-src">来源：${x.sources.map(esc).join(' · ')}</div></div>`).join('')+
+    '</div></div>'+
+    `<div class="card"><h3>数据源接入状态</h3><div class="table-wrap"><table><thead><tr><th>数据源</th><th>覆盖范围</th><th>进入策略的字段</th></tr></thead><tbody>${sourceRows}</tbody></table></div></div>`+
+    `<div class="card"><h3>策略生成口径</h3><div class="hint">目标完成=店铺日报总成交GSV月累计/目标；时间进度=自然日进度；站内ROI=站内成交合计/站内费用合计；站外ROI=成交合计/折后消耗合计，均非日率平均。单品推广费率取猫红单品日报「推广费率」行按GSV加权；实时累计金额按日期求和，比率/ROI/客单价取最新日值。预警沿用可编辑规则。</div></div>`;
+  const text=[`EHD店铺经营分析 · AI策略简报（数据截至 ${end}）`,
+    ...stats.map(([l,v])=>`${l}：${v}`),'',
+    ...items.map((x,i)=>`${i+1}. [${x.level}] ${x.title}\n证据：${x.evidence}\n策略方向：${x.action}\n来源：${x.sources.join(' · ')}\n影响：${x.impact}`)
+  ].join('\n');
+  return {html,text,items,stats};
+}
+function renderAI(){
+  const end=rangeDates.slice(-1)[0]||latestDate();
+  const doc=aiAdviceDoc(end);
+  aiText=doc?doc.text:'';
+  $('#page-ai').innerHTML=doc?doc.html:'<div class="empty">当前范围暂无可用数据，无法生成策略建议。</div>';
+}
 function renderData(){
   const rt=realtimeData(), rm=rt.meta||{}, rr=(rm.dateRange||[]).join(' ~ ');
   let h='<div class="card"><h3>已接入数据</h3><div class="table-wrap"><table><thead><tr><th>数据表</th><th>记录数</th><th>范围</th></tr></thead><tbody>';
@@ -1435,7 +1576,7 @@ function renderData(){
   h+=`<div class="card"><h3>实时累计导入接口</h3><div class="hint">店铺总览 / 单品分析 / 推流分析三块页面已接入 <b>每日数据（实时）</b> 源表：店铺数据区块进入店铺总览与推流分析，商品区块进入单品分析。列「今日实时」单独展示，历史日期列按所选月份累计；比率/ROI/客单价类指标取最新日值，不求和。</div><div class="hint">源表：<a href="${esc(rm.url||'https://www.kdocs.cn/l/crRry1BQID9K')}" target="_blank" rel="noopener">每日数据（实时）</a> · 工作簿 ID <b>${esc(rm.fileId||'PaUNDNNRKxMKWhXHAaUyxxjS7s7eEhWSr')}</b></div></div>`;
   $('#page-data').innerHTML=h;
 }
-const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['推流分析','店铺总体 · 流量转化 · 站内投放 / 站外投放 · ROI'],alerts:['预警中心','分级待办清单'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','周/月数据自动拉取 · 优化动作与策略'],data:['数据管理','已接入数据表']};
+const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['推流分析','店铺总体 · 流量转化 · 站内投放 / 站外投放 · ROI'],alerts:['预警中心','分级待办清单'],ai:['AI 策略建议','全量数据源归因 · 可执行策略方向'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','周/月数据自动拉取 · 优化动作与策略'],data:['数据管理','已接入数据表']};
 /* 时间条控制 + 每个板块独立浮窗 */
 function setBoardGran(board,g,noRender){
   const st=R[board];
@@ -1663,7 +1804,7 @@ function renderAll(){
   $$('.page').forEach(p=>p.hidden=true); $('#page-'+curPage).hidden=false;
   const m=PAGE_META[curPage]; $('#pageTitle').textContent=m[0];$('#pageSub').textContent=m[1];
   $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===curPage));
-  ({overview:renderOverview,products:renderProducts,traffic:renderTraffic,alerts:renderAlerts,reports:renderReports,collab:renderCollab,data:renderData})[curPage]();
+  ({overview:renderOverview,products:renderProducts,traffic:renderTraffic,alerts:renderAlerts,ai:renderAI,reports:renderReports,collab:renderCollab,data:renderData})[curPage]();
 }
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2400);}
 function bind(){
@@ -1744,6 +1885,11 @@ function bind(){
     if(e.target.id==='copyCollab'){
       if(!collabText){toast('该周期暂无协作内容');return;}
       try{navigator.clipboard.writeText(collabText).then(()=>toast('已复制协作初稿'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
+      return;
+    }
+    if(e.target.id==='copyAi'){
+      if(!aiText){toast('该周期暂无策略简报');return;}
+      try{navigator.clipboard.writeText(aiText).then(()=>toast('已复制AI策略简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
       return;
     }
     if(e.target.id==='prodDayCopy'){

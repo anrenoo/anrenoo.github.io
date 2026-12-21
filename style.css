@@ -365,3 +365,24 @@ body.locked .app{filter:blur(8px);user-select:none;pointer-events:none}
 
 /* 指标卡名称在上、数值在下并居中（目标卡与站外渠道卡保持原布局） */
 .kpi-label,.kpi-value,.kpi-foot{text-align:center}
+
+/* AI 策略建议端口 */
+.ai-hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.ai-stat{background:#fff;border:1px solid var(--line2);border-radius:12px;padding:14px 16px;text-align:center;box-shadow:0 2px 8px rgba(15,23,42,.03)}
+.ai-stat .v{font-size:22px;font-weight:700;color:var(--brand);line-height:1.2}
+.ai-stat .l{font-size:12px;color:var(--muted);margin-top:6px}
+.ai-card .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ai-list{display:grid;gap:12px}
+.ai-item{border:1px solid var(--line2);border-left:4px solid var(--brand);border-radius:10px;padding:14px 16px;background:#fff}
+.ai-item.P0{border-left-color:var(--up)}
+.ai-item.P1{border-left-color:var(--warn)}
+.ai-item.P2{border-left-color:var(--brand)}
+.ai-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.ai-head b{font-size:14px;color:var(--txt)}
+.ai-tag{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:22px;border-radius:6px;font-size:11px;font-weight:700;color:#fff;background:var(--brand)}
+.ai-tag.P0{background:var(--up)} .ai-tag.P1{background:var(--warn)} .ai-tag.P2{background:var(--brand)}
+.ai-impact{font-size:11px;color:var(--muted);margin-left:auto}
+.ai-evidence,.ai-action{font-size:12px;line-height:1.7;color:var(--txt2);margin-top:6px}
+.ai-evidence b,.ai-action b{display:inline-block;margin-right:8px;padding:1px 7px;border-radius:5px;background:var(--brand-soft);color:var(--brand);font-size:11px}
+.ai-action b{background:#fff4e2;color:#b45309}
+.ai-src{margin-top:9px;font-size:11px;color:var(--muted)}
