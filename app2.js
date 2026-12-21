@@ -2,6 +2,42 @@
 'use strict';
 const D = window.__EHD_DATA__ || {shop:{},prod_daily:{},period_data:{},ch_daily:{},targets:{months:{}},realtime:{shop:{fields:[],dates:{},today:{}},products:{},meta:{dateRange:[],records:0,sections:0}}};
 
+/* 首屏性能优化：data-core.js 只带最近60天商品明细；完整历史按需异步加载 */
+let fullDataPromise=null;
+const SCRIPT_VERSION=(function(){
+  try{
+    const s=document.querySelector('script[src*="app2-"]');
+    const m=s&&String(s.src||'').match(/[?&]v=([^&]+)/);
+    return m?m[1]:'';
+  }catch(e){ return ''; }
+})();
+function fullDataUrl(){ return 'data-full.js'+(SCRIPT_VERSION?'?v='+SCRIPT_VERSION:''); }
+function mergeFullData(){
+  const f=window.__EHD_FULL_DATA__;
+  if(!f) return false;
+  if(f.products) D.products=f.products;
+  if(f.targets) D.targets=f.targets;
+  return true;
+}
+function loadFullData(){
+  if(window.__EHD_FULL_DATA__&&mergeFullData()) return Promise.resolve(true);
+  if(fullDataPromise) return fullDataPromise;
+  // DOM stub / 非浏览器环境不加载外部脚本，保持测试数据完整
+  if(!document.createElement||!document.head||!document.head.appendChild) return Promise.resolve(false);
+  fullDataPromise=new Promise(resolve=>{
+    const s=document.createElement('script');
+    s.src=fullDataUrl();
+    s.onload=()=>resolve(mergeFullData());
+    s.onerror=()=>resolve(false);
+    document.head.appendChild(s);
+  });
+  return fullDataPromise;
+}
+function maybeLoadFullData(){
+  if(window.__EHD_FULL_DATA__||fullDataPromise) return;
+  loadFullData().then(ok=>{ if(ok&&(curPage==='products'||curPage==='data')) renderAll(); });
+}
+
 /* ===== 访问密码：前端简单保护，仅防普通访问；改密码只改这一行 ===== */
 const SITE_PASSWORD='ehd888';
 function initLock(){
@@ -1044,6 +1080,7 @@ function prodDayDoc(pid,date){
   return {title,sub,html:`<div class="rp-doc-h">${esc(title)}</div><div class="rp-doc-sub">${esc(sub)}</div>`+paras.map(x=>`<p>${x}</p>`).join(''),text:[title,sub].concat(texts).join('\n')};
 }
 function renderProducts(){
+  maybeLoadFullData();
   const st=R.products, ds=st.dates;
   const end=st.end||ds.slice(-1)[0]||'';
   const top=productTopAgg(ds,10,end);
@@ -1563,11 +1600,13 @@ function renderAI(){
   $('#page-ai').innerHTML=doc?doc.html:'<div class="empty">当前范围暂无可用数据，无法生成策略建议。</div>';
 }
 function renderData(){
+  maybeLoadFullData();
   const rt=realtimeData(), rm=rt.meta||{}, rr=(rm.dateRange||[]).join(' ~ ');
   let h='<div class="card"><h3>已接入数据</h3><div class="table-wrap"><table><thead><tr><th>数据表</th><th>记录数</th><th>范围</th></tr></thead><tbody>';
   h+=`<tr><td>店铺总体（日级）</td><td>${Object.keys(D.shop).length} 天</td><td>${D.meta.shop_range.join(' ~ ')}</td></tr>`;
   h+=`<tr><td>猫红单品日报产品明细</td><td>${(D.meta&&D.meta.prod_report_products)||Object.keys(D.prod_report||{}).length} 个</td><td>${(D.meta&&D.meta.prod_report_range||[]).join(' ~ ')}</td></tr>`;
   h+=`<tr><td>单品汇总分表</td><td>${productNames().length} 个</td><td>${productNames().join('、')}</td></tr>`;
+  h+=`<tr><td>单品明细加载模式</td><td>${window.__EHD_FULL_DATA__?'完整历史':'首屏轻量（最近 '+num((D.meta||{}).products_core_days||60)+' 天）'}</td><td>${window.__EHD_FULL_DATA__?'完整历史已加载':'打开「单品分析」或本页时自动按需加载完整历史'}</td></tr>`;
   h+=`<tr><td>单品日报（月）</td><td>${Object.keys(D.period_data).length} 个月</td><td>${Object.keys(D.period_data).sort().join('、')}</td></tr>`;
   h+=`<tr><td>站外渠道（日级）</td><td>${Object.keys(D.ch_daily).length} 天</td><td>${(D.meta.ch_range||[]).join(' ~ ')}</td></tr>`;
   h+=`<tr><td>实时累计（每日数据·实时）</td><td>${num(rm.records)} 条 / ${num(rm.sections)} 个区块</td><td>${rr||'等待源表填数'}</td></tr>`;
