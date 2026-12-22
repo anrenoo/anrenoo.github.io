@@ -386,3 +386,9 @@ body.locked .app{filter:blur(8px);user-select:none;pointer-events:none}
 .ai-evidence b,.ai-action b{display:inline-block;margin-right:8px;padding:1px 7px;border-radius:5px;background:var(--brand-soft);color:var(--brand);font-size:11px}
 .ai-action b{background:#fff4e2;color:#b45309}
 .ai-src{margin-top:9px;font-size:11px;color:var(--muted)}
+
+/* 知识库每日策略 */
+.sop-cat{display:inline-flex;align-items:center;padding:2px 8px;border-radius:5px;background:var(--brand-soft);color:var(--brand);font-size:11px}
+.ai-basis{font-size:12px;line-height:1.7;color:var(--txt2);margin-top:6px}
+.ai-basis b{display:inline-block;margin-right:8px;padding:1px 7px;border-radius:5px;background:#eef1f6;color:#475569;font-size:11px}
+.sop-sel{border:1px solid var(--line2);border-radius:7px;padding:5px 9px;font-size:12px;color:var(--txt);background:var(--card);max-width:140px}
