@@ -387,6 +387,12 @@ body.locked .app{filter:blur(8px);user-select:none;pointer-events:none}
 .ai-action b{background:#fff4e2;color:#b45309}
 .ai-src{margin-top:9px;font-size:11px;color:var(--muted)}
 
+/* 直通车关键词板块 */
+.kw-two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.kw-scroll{max-height:520px;overflow:auto}
+.kw-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.kw-tools .input{flex:1;min-width:220px}
+
 /* 知识库每日策略 */
 .sop-cat{display:inline-flex;align-items:center;padding:2px 8px;border-radius:5px;background:var(--brand-soft);color:var(--brand);font-size:11px}
 .ai-basis{font-size:12px;line-height:1.7;color:var(--txt2);margin-top:6px}
