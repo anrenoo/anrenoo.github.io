@@ -70,7 +70,7 @@ const fmtW = n=>{const v=num(n);return Math.abs(v)>=10000?(v/10000).toFixed(1)+'
 const pct = v=>isFinite(v)?(num(v)*100).toFixed(1)+'%':'—';
 const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sortedDates = obj=>Object.keys(obj||{}).sort();
-let curPage='overview', curReport='daily', collabKind='weekly', collabText='', curProduct='', productSearch='', prodDaySel='', prodDaySearch='', prodDayDate='', prodDayText='', reportText='', aiText='', keywordText='', keywordSearch='', keywordLayer='', keywordStatus='', focusAlertId='', sopSelDate='';
+let curPage='overview', curReport='daily', collabKind='weekly', collabText='', curProduct='', productSearch='', prodDaySel='', prodDaySearch='', prodDayDate='', prodDayText='', reportText='', aiText='', keywordText='', keywordSearch='', keywordLayer='', keywordStatus='', udText='', udSearch='', focusAlertId='', sopSelDate='';
 let alertIndex={};
 const DEFAULT_ALERT_RULES={stationWatch:2.2,stationUrgent:1.9,outWatch:1.9,outUrgent:1.6,salesWatch:10,salesUrgent:15,prodSlideDays:2};
 function loadAlertRules(){
@@ -1747,6 +1747,93 @@ function renderKeyword(){
   $('#page-keyword').innerHTML=doc.html;
   kwUpdateTable();
 }
+/* ===== 站外UD板块：飞书UDS/UDP/腾讯/全媒体在线表 + 天猫运营SOP知识库策略 ===== */
+function udData(){ return D.ud||{}; }
+function udStatusPill(s){
+  const cls=s==='投放中'||s==='放量中'?'green':s==='已停投'?'red':s==='尾量/小量'||s==='尾量/间歇'?'amber':'';
+  return '<span class="pill '+cls+'">'+esc(s||'—')+'</span>';
+}
+function udFilteredProducts(){
+  const q=String(udSearch||'').trim().toLowerCase();
+  return (udData().products||[]).filter(p=>{
+    if(!q) return true;
+    return [p.name,p.platform,p.status].some(v=>String(v||'').toLowerCase().includes(q));
+  }).sort((a,b)=>num(b.cost)-num(a.cost));
+}
+function udProductBody(rows){
+  if(!rows||!rows.length) return '<tr><td colspan="10" class="muted" style="text-align:center">没有匹配的投放对象</td></tr>';
+  return rows.map(p=>'<tr>'+
+    '<td>'+esc(p.name)+'</td><td>'+esc(p.platform||'—')+'</td><td>'+udStatusPill(p.status)+'</td>'+
+    '<td>¥'+fmt0(p.cost)+'</td><td>'+pct(p.share)+'</td><td>¥'+fmt0(p.gmv)+'</td>'+
+    '<td>'+(num(p.cost)>=1?num(p.roi).toFixed(2):'—')+'</td><td>'+fmt0(p.orders)+'</td>'+
+    '<td>'+(num(p.cpa)>0?'¥'+fmt0(p.cpa):'—')+'</td><td>¥'+fmt0(p.lastCost)+'</td>'+
+  '</tr>').join('');
+}
+function udUpdateProducts(){
+  const body=$('#udProductRows'); if(body) body.innerHTML=udProductBody(udFilteredProducts());
+  const cnt=$('#udProductCount'); if(cnt) cnt.textContent=udFilteredProducts().length+' / '+(udData().products||[]).length;
+}
+function udDoc(){
+  const ud=udData(), sm=ud.summary||{}, meta=ud.meta||{};
+  const daily=ud.daily||[], channels=ud.channels||[], products=ud.products||[], months=ud.months||[], advice=ud.advice||[];
+  const signPct=v=>(num(v)>=0?'+':'')+pct(v);
+  const stats=[
+    ['累计消耗','¥'+fmtW(sm.cost)],
+    ['累计成交','¥'+fmtW(sm.gmv)],
+    ['整体ROI',num(sm.roi).toFixed(2)],
+    ['近7天ROI',num(sm.w3Roi).toFixed(2)+' ('+signPct(sm.w3RoiWow)+')'],
+    ['订单数',fmt0(sm.orders)],
+    ['转化成本 CPA','¥'+fmt0(sm.cpa)],
+    ['点击 / 转化率',fmt0(sm.clicks)+' / '+pct(sm.cvr)],
+    ['最新日 ROI',num(sm.lastRoi).toFixed(2)+' ('+signPct(sm.roiDod)+')']
+  ];
+  const dailyRows=daily.map((r,i)=>{
+    const p=daily[i-1], dod=p&&p.roi?((r.roi-p.roi)/p.roi):null;
+    const roiCls=r.roi>=2?'down':r.roi<1.5?'up':'';
+    return '<tr><td>'+esc(r.date)+'</td><td>¥'+fmt0(r.cost)+'</td><td>¥'+fmt0(r.gmv)+'</td>'+
+      '<td class="'+roiCls+'"><b>'+num(r.roi).toFixed(2)+'</b></td>'+
+      '<td>'+(dod==null?'—':(num(dod)>=0?'+':'')+pct(dod))+'</td>'+
+      '<td>'+fmt0(r.orders)+'</td><td>'+(num(r.cpa)>0?'¥'+fmt0(r.cpa):'—')+'</td>'+
+      '<td>'+fmt0(r.clicks)+'</td><td>'+pct(r.cvr)+'</td></tr>';
+  }).join('');
+  const channelRows=channels.filter(c=>c.key!=='total').map(c=>'<tr>'+
+    '<td>'+esc(c.name)+'</td><td>'+udStatusPill(c.status)+'</td>'+
+    '<td>¥'+fmt0(c.cost)+'</td><td>'+pct(c.share)+'</td><td>¥'+fmt0(c.gmv)+'</td>'+
+    '<td>'+(num(c.cost)>=1?'<b>'+num(c.roi).toFixed(2)+'</b>':'—')+'</td>'+
+    '<td>'+fmt0(c.orders)+'</td><td>¥'+fmt0(c.lastCost)+'</td><td>'+fmt0(c.activeDays)+' / '+fmt0(sm.days)+'</td>'+
+  '</tr>').join('');
+  const monthRows=months.map(m=>'<tr><td>'+esc(m.month)+(m.partial?'（截至'+esc((sm.lastDate||'').slice(5))+'）':'')+'</td>'+
+    '<td>¥'+fmtW(m.cost)+'</td><td>¥'+fmtW(m.gmv)+'</td><td>'+num(m.roi).toFixed(2)+'</td><td>'+fmt0(m.orders)+'</td></tr>').join('');
+  const adviceHtml=advice.map(a=>'<div class="ai-item '+esc(a.level)+'"><div class="ai-head"><span class="ai-tag '+esc(a.level)+'">'+esc(a.level)+'</span>'+
+    '<span class="sop-cat">'+esc(a.cat||'策略')+'</span><b>'+esc(a.title)+'</b></div>'+
+    '<div class="ai-evidence"><b>证据</b>'+esc(a.evidence)+'</div>'+
+    '<div class="ai-basis"><b>知识库依据</b>'+esc(a.basis)+'</div>'+
+    '<div class="ai-action"><b>执行动作</b>'+esc(a.action)+'</div>'+
+    (a.gap?'<div class="ai-src">口径缺口：'+esc(a.gap)+'</div>':'')+'</div>').join('');
+  const html='<div class="card"><div class="card-head"><h2>站外UD总览</h2><span class="hint">'+esc(meta.source||'EHD数据在线表-UDS、UDP、腾讯-2026年')+' · 截至 '+esc(sm.lastDate||'—')+' · 共 '+fmt0(sm.days)+' 天</span><button type="button" class="btn sm" id="copyUd">复制UD策略简报</button></div>'+
+    '<div class="ai-hero">'+stats.map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div>'+
+    '<div class="hint">口径：ROI = 总成交金额 ÷ 花费，按周期先汇总再计算，不取日率平均；订单取「总成交量」；全渠道 = 腾讯UDS + 抖音UDS + 全媒体智汇投。12/22 起源表为 0 / #DIV/0! 占位，已截至 '+esc(meta.cap||'2026-12-21')+'。源表：<a href="'+esc(meta.url||'https://my.feishu.cn/wiki/TgwdwVhb4iONTMkPMK5cUe56ncb')+'" target="_blank" rel="noopener">飞书站外UD在线表</a></div></div>'+
+    '<div class="card"><div class="card-head"><h2>渠道结构</h2><span class="hint">按投放渠道拆分 · 识别停投与尾量成交</span></div><div class="table-wrap ud-scroll"><table><thead><tr><th>渠道</th><th>状态</th><th>累计消耗</th><th>消耗占比</th><th>累计成交</th><th>ROI</th><th>订单</th><th>最新日消耗</th><th>有效投放天数</th></tr></thead><tbody>'+channelRows+'</tbody></table></div></div>'+
+    '<div class="card"><div class="card-head"><h2>商品 / 投放对象拆分</h2><span class="hint">当前显示 <b id="udProductCount">'+products.length+' / '+products.length+'</b> 条 · 按累计消耗降序</span></div>'+
+      '<div class="kw-tools"><input type="search" id="udSearch" class="input" placeholder="搜索商品 / 平台 / 状态" value="'+esc(udSearch)+'"></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>商品</th><th>平台</th><th>状态</th><th>累计消耗</th><th>占比</th><th>累计成交</th><th>ROI</th><th>订单</th><th>CPA</th><th>最新日消耗</th></tr></thead><tbody id="udProductRows">'+udProductBody(udFilteredProducts())+'</tbody></table></div></div>'+
+    '<div class="card"><div class="card-head"><h2>12月逐日表现</h2><span class="hint">'+esc(sm.firstDate||'')+' ~ '+esc(sm.lastDate||'')+' · 最新日消耗 ¥'+fmt0(sm.lastCost)+' / 成交 ¥'+fmt0(sm.lastGmv)+'</span></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>日期</th><th>消耗</th><th>成交</th><th>ROI</th><th>ROI环比</th><th>订单</th><th>CPA</th><th>点击</th><th>转化率</th></tr></thead><tbody>'+dailyRows+'</tbody></table></div></div>'+
+    '<div class="card"><div class="card-head"><h2>月度趋势</h2><span class="hint">1–11月为整月，12月为截至 '+esc((sm.lastDate||'').slice(5))+' 累计</span></div><div class="table-wrap"><table><thead><tr><th>月份</th><th>消耗</th><th>成交</th><th>ROI</th><th>订单</th></tr></thead><tbody>'+monthRows+'</tbody></table></div></div>'+
+    '<div class="card ai-card"><div class="card-head"><h2>推荐调整策略</h2><span class="hint">《天猫运营SOP知识库》规则自动归因 · 共 '+advice.length+' 条</span></div><div class="ai-list">'+adviceHtml+'</div></div>'+
+    '<div class="card"><h3>口径与红线</h3><div class="hint">站外UD为站外效果口径，源表缺货品成本、物流包装、平台佣金、优惠让利与退款摊销，<b>不能计算保本投产比</b>，不把账面ROI当利润线；信息流CTR不机械套用搜索CTR参考线。抖音UDS与全媒体智汇投12/9后零消耗仍有成交，属归因尾量，不据此算ROI。退款率(t+1/t+7/t+30)在12月多为空白，放量前须结合店铺退款率核实承接。</div></div>';
+  const text=['EHD店铺经营分析 · 站外UD策略简报（截至 '+esc(sm.lastDate||'')+'）',
+    ...stats.map(x=>x[0]+'：'+x[1]),'',
+    ...advice.map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+a.title+'\n证据：'+a.evidence+'\n知识库依据：'+a.basis+'\n执行动作：'+a.action+(a.gap?'\n口径缺口：'+a.gap:''))
+  ].join('\n');
+  return {html,text,advice};
+}
+function renderUD(){
+  const doc=udDoc();
+  udText=doc.text;
+  $('#page-ud').innerHTML=doc.html;
+  udUpdateProducts();
+}
 function renderData(){
   maybeLoadFullData();
   const rt=realtimeData(), rm=rt.meta||{}, rr=(rm.dateRange||[]).join(' ~ ');
@@ -1758,12 +1845,14 @@ function renderData(){
   h+=`<tr><td>单品日报（月）</td><td>${Object.keys(D.period_data).length} 个月</td><td>${Object.keys(D.period_data).sort().join('、')}</td></tr>`;
   h+=`<tr><td>站外渠道（日级）</td><td>${Object.keys(D.ch_daily).length} 天</td><td>${(D.meta.ch_range||[]).join(' ~ ')}</td></tr>`;
   h+=`<tr><td>实时累计（每日数据·实时）</td><td>${num(rm.records)} 条 / ${num(rm.sections)} 个区块</td><td>${rr||'等待源表填数'}</td></tr>`;
+  h+=`<tr><td>直通车关键词</td><td>${num((D.keyword&&D.keyword.meta||{}).rowCount)} 条</td><td>${esc((D.keyword&&D.keyword.meta||{}).source||'直通车关键词数据.xls')}</td></tr>`;
+  h+=`<tr><td>站外UD（腾讯/抖音/全媒体）</td><td>${num((D.ud&&D.ud.summary||{}).days)} 天 / ${num((D.ud&&D.ud.meta||{}).sheetsActive)} 张有效表</td><td>${esc((D.ud&&D.ud.summary||{}).firstDate||'')} ~ ${esc((D.ud&&D.ud.summary||{}).lastDate||'')}</td></tr>`;
   h+='</tbody></table></div></div>';
-  h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表。更新后运行 .data-ref/fetch_realtime.py、parse_realtime.py、parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
+  h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表 + 金山「直通车关键词数据」+ 飞书「EHD数据在线表-UDS、UDP、腾讯-2026年」。更新后运行对应 fetch/parse 脚本，再执行 parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
   h+=`<div class="card"><h3>实时累计导入接口</h3><div class="hint">店铺总览 / 单品分析 / 推流分析三块页面已接入 <b>每日数据（实时）</b> 源表：店铺数据区块进入店铺总览与推流分析，商品区块进入单品分析。列「今日实时」单独展示，历史日期列按所选月份累计；比率/ROI/客单价类指标取最新日值，不求和。</div><div class="hint">源表：<a href="${esc(rm.url||'https://www.kdocs.cn/l/crRry1BQID9K')}" target="_blank" rel="noopener">每日数据（实时）</a> · 工作簿 ID <b>${esc(rm.fileId||'PaUNDNNRKxMKWhXHAaUyxxjS7s7eEhWSr')}</b></div></div>`;
   $('#page-data').innerHTML=h;
 }
-const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['推流分析','店铺总体 · 流量转化 · 站内投放 / 站外投放 · ROI'],alerts:['预警中心','分级待办清单'],ai:['AI 策略建议','全量数据源归因 · 可执行策略方向'],keyword:['直通车关键词','词库分层 · 五类状态 · 否定词 · 知识库策略'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','周/月数据自动拉取 · 优化动作与策略'],data:['数据管理','已接入数据表']};
+const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['推流分析','店铺总体 · 流量转化 · 站内投放 / 站外投放 · ROI'],alerts:['预警中心','分级待办清单'],ai:['AI 策略建议','全量数据源归因 · 可执行策略方向'],keyword:['直通车关键词','词库分层 · 五类状态 · 否定词 · 知识库策略'],ud:['站外UD','腾讯/抖音/全媒体 · 逐日趋势 · 商品拆分 · 知识库策略'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','周/月数据自动拉取 · 优化动作与策略'],data:['数据管理','已接入数据表']};
 /* 时间条控制 + 每个板块独立浮窗 */
 function setBoardGran(board,g,noRender){
   const st=R[board];
@@ -1991,7 +2080,7 @@ function renderAll(){
   $$('.page').forEach(p=>p.hidden=true); $('#page-'+curPage).hidden=false;
   const m=PAGE_META[curPage]; $('#pageTitle').textContent=m[0];$('#pageSub').textContent=m[1];
   $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===curPage));
-  ({overview:renderOverview,products:renderProducts,traffic:renderTraffic,alerts:renderAlerts,ai:renderAI,keyword:renderKeyword,reports:renderReports,collab:renderCollab,data:renderData})[curPage]();
+  ({overview:renderOverview,products:renderProducts,traffic:renderTraffic,alerts:renderAlerts,ai:renderAI,keyword:renderKeyword,ud:renderUD,reports:renderReports,collab:renderCollab,data:renderData})[curPage]();
 }
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2400);}
 function bind(){
@@ -2025,6 +2114,7 @@ function bind(){
     const b=e.target.closest('[data-month]'); if(b) pickMonth(+b.dataset.month);
   });
   document.addEventListener('input',e=>{
+    if(e.target.id==='udSearch'){udSearch=e.target.value;udUpdateProducts();return;}
     if(e.target.id==='keywordSearch'){keywordSearch=e.target.value;kwUpdateTable();return;}
     if(e.target.id==='productSearch'){applyProductFilter(e.target.value);return;}
     if(e.target.id==='prodDaySearch'){applyProductFilter(e.target.value,'prodDay');return;}
@@ -2086,6 +2176,11 @@ function bind(){
     if(e.target.id==='copyKeyword'){
       if(!keywordText){toast('该关键词表暂无策略简报');return;}
       try{navigator.clipboard.writeText(keywordText).then(()=>toast('已复制关键词策略简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
+      return;
+    }
+    if(e.target.id==='copyUd'){
+      if(!udText){toast('该周期暂无站外UD策略简报');return;}
+      try{navigator.clipboard.writeText(udText).then(()=>toast('已复制站外UD策略简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
       return;
     }
     if(e.target.id==='copySop'){
