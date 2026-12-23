@@ -1722,9 +1722,10 @@ function keywordDoc(){
     '<div class="ai-basis"><b>知识库依据</b>'+esc(a.basis)+'</div>'+
     '<div class="ai-action"><b>执行动作</b>'+esc(a.action)+'</div>'+
     (a.gap?'<div class="ai-src">口径缺口：'+esc(a.gap)+'</div>':'')+'</div>').join('');
-  const html='<div class="card"><div class="card-head"><h2>直通车关键词总览</h2><span class="hint">'+esc(meta.source||'直通车关键词数据')+' · 生成于 '+esc(meta.generatedAt||'—')+'</span><button type="button" class="btn sm" id="copyKeyword">复制关键词策略简报</button></div>'+
+  const sheetList=(meta.sheets||[]).map(s=>esc(s.label)+' '+fmt0(s.rows)+'词').join(' / ');
+  const html='<div class="card"><div class="card-head"><h2>直通车关键词总览</h2><span class="hint">'+esc(meta.source||'直通车关键词数据')+' · 数据日 '+esc(meta.date||'—')+'（取源表最新工作表） · 生成于 '+esc(meta.generatedAt||'—')+'</span><button type="button" class="btn sm" id="copyKeyword">复制关键词策略简报</button></div>'+
     '<div class="ai-hero">'+stats.map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div>'+
-    '<div class="hint">口径：源表仅含流量/成交结果指标，无展现、点击、消耗、出价、质量分和投产比。关键词状态按访客/支付/转化做代理判断，<b>不计算保本投产比</b>，不把「支付金额/访客」当 ROI。源表：'+(meta.url?'<a href="'+esc(meta.url)+'" target="_blank" rel="noopener">直通车关键词数据.xls</a>':'直通车关键词数据.xls')+'</div></div>'+
+    '<div class="hint">口径：按工作表分区取最新日，各日独立统计不叠加'+(sheetList?'（'+sheetList+'）':'')+'；源表仅含流量/成交结果指标，无展现、点击、消耗、出价、质量分和投产比。关键词状态按访客/支付/转化做代理判断，<b>不计算保本投产比</b>，不把「支付金额/访客」当 ROI。源表：'+(meta.url?'<a href="'+esc(meta.url)+'" target="_blank" rel="noopener">直通车关键词数据.xls</a>':'直通车关键词数据.xls')+'</div></div>'+
     '<div class="card"><div class="card-head"><h2>词库分层与五类状态</h2><span class="hint">知识库§5.4 四层词库 · §5.5 关键词五类状态</span></div><div class="kw-two-col">'+
       '<div><h3>词库分层</h3><div class="table-wrap kw-scroll"><table><thead><tr><th>分层</th><th>词数</th><th>占比</th></tr></thead><tbody>'+layerRows+'</tbody></table></div></div>'+
       '<div><h3>关键词状态</h3><div class="table-wrap kw-scroll"><table><thead><tr><th>状态</th><th>词数</th><th style="text-align:left">处理方向</th></tr></thead><tbody>'+statusRows+'</tbody></table></div></div>'+
@@ -1735,7 +1736,7 @@ function keywordDoc(){
     '<div class="card"><div class="card-head"><h2>高访客零成交词</h2><span class="hint">访客≥20 且支付买家=0 · 先降价或暂停，不直接放量</span></div><div class="table-wrap kw-scroll"><table><thead><tr><th>关键词</th><th>访客</th><th>支付买家</th><th style="text-align:left">建议动作</th></tr></thead><tbody>'+highRows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>否定词候选</h2><span class="hint">每 3–5 天清理一次 · 保留 EHD 自有品牌词</span></div><div class="table-wrap kw-scroll"><table><thead><tr><th>关键词</th><th>访客</th><th style="text-align:left">判定原因</th></tr></thead><tbody>'+negRows+'</tbody></table></div></div>'+
     '<div class="card ai-card"><div class="card-head"><h2>知识库策略建议</h2><span class="hint">《天猫运营SOP知识库》规则自动归因 · 共 '+((kw.advice||[]).length)+' 条</span></div><div class="ai-list">'+advice+'</div></div>';
-  const text=['EHD店铺经营分析 · 直通车关键词策略简报（'+esc(meta.generatedAt||'')+'）',
+  const text=['EHD店铺经营分析 · 直通车关键词策略简报（数据日 '+esc(meta.date||'')+'，'+esc(meta.generatedAt||'')+'）',
     ...stats.map(x=>x[0]+'：'+x[1]),'',
     ...(kw.advice||[]).map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+a.title+'\n证据：'+a.evidence+'\n知识库依据：'+a.basis+'\n执行动作：'+a.action+(a.gap?'\n口径缺口：'+a.gap:''))
   ].join('\n');
@@ -1845,7 +1846,7 @@ function renderData(){
   h+=`<tr><td>单品日报（月）</td><td>${Object.keys(D.period_data).length} 个月</td><td>${Object.keys(D.period_data).sort().join('、')}</td></tr>`;
   h+=`<tr><td>站外渠道（日级）</td><td>${Object.keys(D.ch_daily).length} 天</td><td>${(D.meta.ch_range||[]).join(' ~ ')}</td></tr>`;
   h+=`<tr><td>实时累计（每日数据·实时）</td><td>${num(rm.records)} 条 / ${num(rm.sections)} 个区块</td><td>${rr||'等待源表填数'}</td></tr>`;
-  h+=`<tr><td>直通车关键词</td><td>${num((D.keyword&&D.keyword.meta||{}).rowCount)} 条</td><td>${esc((D.keyword&&D.keyword.meta||{}).source||'直通车关键词数据.xls')}</td></tr>`;
+  h+=`<tr><td>直通车关键词</td><td>${num((D.keyword&&D.keyword.meta||{}).rowCount)} 条（最新日）</td><td>${esc((D.keyword&&D.keyword.meta||{}).source||'直通车关键词数据.xls')} · 数据日 ${esc((D.keyword&&D.keyword.meta||{}).date||'—')}，共 ${num(((D.keyword&&D.keyword.meta||{}).sheets||[]).length)} 张工作表</td></tr>`;
   h+=`<tr><td>站外UD（腾讯/抖音/全媒体）</td><td>${num((D.ud&&D.ud.summary||{}).days)} 天 / ${num((D.ud&&D.ud.meta||{}).sheetsActive)} 张有效表</td><td>${esc((D.ud&&D.ud.summary||{}).firstDate||'')} ~ ${esc((D.ud&&D.ud.summary||{}).lastDate||'')}</td></tr>`;
   h+='</tbody></table></div></div>';
   h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表 + 金山「直通车关键词数据」+ 飞书「EHD数据在线表-UDS、UDP、腾讯-2026年」。更新后运行对应 fetch/parse 脚本，再执行 parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
