@@ -70,7 +70,7 @@ const fmtW = n=>{const v=num(n);return Math.abs(v)>=10000?(v/10000).toFixed(1)+'
 const pct = v=>isFinite(v)?(num(v)*100).toFixed(1)+'%':'—';
 const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sortedDates = obj=>Object.keys(obj||{}).sort();
-let curPage='overview', curReport='daily', collabKind='weekly', collabText='', curProduct='', productSearch='', prodDaySel='', prodDaySearch='', prodDayDate='', prodDayText='', reportText='', aiText='', keywordText='', keywordSearch='', keywordLayer='', keywordStatus='', udText='', udSearch='', focusAlertId='', sopSelDate='';
+let curPage='overview', curReport='daily', collabKind='weekly', collabText='', curProduct='', productSearch='', prodDaySel='', prodDaySearch='', prodDayDate='', prodDayText='', reportText='', aiText='', keywordText='', keywordDate='', keywordSearch='', keywordLayer='', keywordStatus='', udText='', udSearch='', focusAlertId='', sopSelDate='';
 let alertIndex={};
 const DEFAULT_ALERT_RULES={stationWatch:2.2,stationUrgent:1.9,outWatch:1.9,outUrgent:1.6,salesWatch:10,salesUrgent:15,prodSlideDays:2};
 function loadAlertRules(){
@@ -1666,7 +1666,11 @@ function renderAI(){
   $('#page-ai').innerHTML=sopDailyCard(date)+body;
 }
 /* ===== 直通车关键词板块：金山关键词源表 + 天猫运营SOP知识库策略 ===== */
-function kwRows(){ const kw=D.keyword||{}; return Array.isArray(kw.rows)?kw.rows:[]; }
+function kwRows(){
+  const kw=D.keyword||{}, d=keywordDate||(kw.meta||{}).date;
+  const block=(kw.byDate||{})[d]||kw;
+  return Array.isArray(block.rows)?block.rows:[];
+}
 function kwStatusPill(s){
   const cls=s==='高访客零成交'?'red':s==='高效词'?'green':s==='潜力词'?'amber':'';
   return '<span class="pill '+cls+'">'+esc(s||'—')+'</span>';
@@ -1699,7 +1703,18 @@ function kwUpdateTable(){
   const cnt=$('#keywordCount'); if(cnt) cnt.textContent=kwFilteredRows().length+' / '+kwRows().length;
 }
 function keywordDoc(){
-  const kw=D.keyword||{}, sm=kw.summary||{}, rows=kwRows(), meta=kw.meta||{};
+  const kw=D.keyword||{}, meta=kw.meta||{}, byDate=kw.byDate||{};
+  const dates=Object.keys(byDate).sort().reverse();
+  const selDate=dates.includes(keywordDate)?keywordDate:(meta.date||dates[0]||'');
+  const cur=byDate[selDate]||kw, sm=cur.summary||{}, rows=kwRows();
+  const dateOptions=dates.map(d=>'<option value="'+esc(d)+'"'+(d===selDate?' selected':'')+'>'+esc(d)+'（'+fmt0((byDate[d].summary||{}).keywordCount)+' 词）</option>').join('');
+  const historyRows=dates.slice().reverse().map((d,i,arr)=>{
+    const h=(meta.history||{})[d]||((byDate[d]||{}).summary||{}), prev=i?((meta.history||{})[arr[i-1]]||{}):null;
+    const dd=v=>prev&&prev.visitors?((v-prev.visitors)/prev.visitors):null;
+    const dm=v=>prev&&prev.payAmt?((v-prev.payAmt)/prev.payAmt):null;
+    const sign=x=>x==null?'—':(num(x)>=0?'+':'')+pct(x);
+    return '<tr><td>'+esc(d)+(d===selDate?' <span class="pill green">当前</span>':'')+'</td><td>'+fmt0(h.keywordCount)+'</td><td>'+fmt0(h.visitors)+' ('+sign(dd(h.visitors))+')</td><td>¥'+fmt0(h.payAmt)+' ('+sign(dm(h.payAmt))+')</td><td>'+(h.visitors?pct((h.payBuyers||0)/h.visitors):'—')+'</td></tr>';
+  }).join('');
   const stats=[
     ['关键词数',fmt0(sm.keywordCount||rows.length)],
     ['访客数',fmt0(sm.visitors)],
@@ -1708,24 +1723,25 @@ function keywordDoc(){
     ['加购率',pct(sm.cartRate)],
     ['零支付词',fmt0(sm.zeroPayCount)+' 个']
   ];
-  const layerOrder=Object.keys(kw.layers||{}).sort((a,b)=>num(kw.layers[b])-num(kw.layers[a]));
-  const layerRows=layerOrder.map(k=>'<tr><td>'+esc(k)+'</td><td>'+fmt0(kw.layers[k])+'</td><td>'+pct(num(kw.layers[k])/(rows.length||1))+'</td></tr>').join('');
+  const layerOrder=Object.keys(cur.layers||{}).sort((a,b)=>num(cur.layers[b])-num(cur.layers[a]));
+  const layerRows=layerOrder.map(k=>'<tr><td>'+esc(k)+'</td><td>'+fmt0(cur.layers[k])+'</td><td>'+pct(num(cur.layers[k])/(rows.length||1))+'</td></tr>').join('');
   const statusNote={'高效词':'提价10%，单独建精准计划承接','潜力词':'补半标题长尾词，保持观察','观察词':'保留观察，不盲目加价','高访客零成交':'降价20%或暂停，先查搜索词','零成交低量':'不追加，纳入否定词候选','低量词':'仅保留测试，不进入放量池'};
-  const statusOrder=['高效词','潜力词','观察词','高访客零成交','零成交低量','低量词'].filter(k=>kw.statuses&&kw.statuses[k]!=null);
-  const statusRows=statusOrder.map(k=>'<tr><td>'+kwStatusPill(k)+'</td><td>'+fmt0(kw.statuses[k])+'</td><td style="text-align:left">'+esc(statusNote[k]||'—')+'</td></tr>').join('');
+  const statusOrder=['高效词','潜力词','观察词','高访客零成交','零成交低量','低量词'].filter(k=>cur.statuses&&cur.statuses[k]!=null);
+  const statusRows=statusOrder.map(k=>'<tr><td>'+kwStatusPill(k)+'</td><td>'+fmt0(cur.statuses[k])+'</td><td style="text-align:left">'+esc(statusNote[k]||'—')+'</td></tr>').join('');
   const layerOptions='<option value="">全部分层</option>'+layerOrder.map(k=>'<option value="'+esc(k)+'"'+(keywordLayer===k?' selected':'')+'>'+esc(k)+'</option>').join('');
   const statusOptions='<option value="">全部状态</option>'+statusOrder.map(k=>'<option value="'+esc(k)+'"'+(keywordStatus===k?' selected':'')+'>'+esc(k)+'</option>').join('');
-  const highRows=(kw.highZero||[]).map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+fmt0(r.visitors)+'</td><td>'+fmt0(r.payBuyers)+'</td><td>降价20% / 暂停</td></tr>').join('')||'<tr><td colspan="4" class="muted">当前无高访客零成交词</td></tr>';
-  const negRows=(kw.negatives||[]).map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+fmt0(r.visitors)+'</td><td style="text-align:left">'+esc(r.reason||'—')+'</td></tr>').join('')||'<tr><td colspan="3" class="muted">当前无否定词候选</td></tr>';
-  const advice=(kw.advice||[]).map(a=>'<div class="ai-item '+esc(a.level)+'"><div class="ai-head"><span class="ai-tag '+esc(a.level)+'">'+esc(a.level)+'</span><span class="sop-cat">'+esc(a.cat||'策略')+'</span><b>'+esc(a.title)+'</b></div>'+
+  const highRows=(cur.highZero||[]).map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+fmt0(r.visitors)+'</td><td>'+fmt0(r.payBuyers)+'</td><td>降价20% / 暂停</td></tr>').join('')||'<tr><td colspan="4" class="muted">当前无高访客零成交词</td></tr>';
+  const negRows=(cur.negatives||[]).map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+fmt0(r.visitors)+'</td><td style="text-align:left">'+esc(r.reason||'—')+'</td></tr>').join('')||'<tr><td colspan="3" class="muted">当前无否定词候选</td></tr>';
+  const advice=(cur.advice||[]).map(a=>'<div class="ai-item '+esc(a.level)+'"><div class="ai-head"><span class="ai-tag '+esc(a.level)+'">'+esc(a.level)+'</span><span class="sop-cat">'+esc(a.cat||'策略')+'</span><b>'+esc(a.title)+'</b></div>'+
     '<div class="ai-evidence"><b>证据</b>'+esc(a.evidence)+'</div>'+
     '<div class="ai-basis"><b>知识库依据</b>'+esc(a.basis)+'</div>'+
     '<div class="ai-action"><b>执行动作</b>'+esc(a.action)+'</div>'+
     (a.gap?'<div class="ai-src">口径缺口：'+esc(a.gap)+'</div>':'')+'</div>').join('');
   const sheetList=(meta.sheets||[]).map(s=>esc(s.label)+' '+fmt0(s.rows)+'词').join(' / ');
-  const html='<div class="card"><div class="card-head"><h2>直通车关键词总览</h2><span class="hint">'+esc(meta.source||'直通车关键词数据')+' · 数据日 '+esc(meta.date||'—')+'（取源表最新工作表） · 生成于 '+esc(meta.generatedAt||'—')+'</span><button type="button" class="btn sm" id="copyKeyword">复制关键词策略简报</button></div>'+
+  const html='<div class="card"><div class="card-head"><h2>直通车关键词总览</h2><span class="hint">'+esc(meta.source||'直通车关键词数据')+' · 数据日 '+esc(selDate)+' · 共 '+dates.length+' 张工作表 · 生成于 '+esc(meta.generatedAt||'—')+'</span><div class="kw-tools" style="margin:0"><select id="keywordDateSel" class="select">'+dateOptions+'</select><button type="button" class="btn sm" id="copyKeyword">复制关键词策略简报</button></div></div>'+
     '<div class="ai-hero">'+stats.map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div>'+
-    '<div class="hint">口径：按工作表分区取最新日，各日独立统计不叠加'+(sheetList?'（'+sheetList+'）':'')+'；源表仅含流量/成交结果指标，无展现、点击、消耗、出价、质量分和投产比。关键词状态按访客/支付/转化做代理判断，<b>不计算保本投产比</b>，不把「支付金额/访客」当 ROI。源表：'+(meta.url?'<a href="'+esc(meta.url)+'" target="_blank" rel="noopener">直通车关键词数据.xls</a>':'直通车关键词数据.xls')+'</div></div>'+
+    '<div class="hint">口径：按工作表分区保留各日明细，默认展示最新日，各日独立统计不叠加'+(sheetList?'（'+sheetList+'）':'')+'；源表仅含流量/成交结果指标，无展现、点击、消耗、出价、质量分和投产比。关键词状态按访客/支付/转化做代理判断，<b>不计算保本投产比</b>，不把「支付金额/访客」当 ROI。源表：'+(meta.url?'<a href="'+esc(meta.url)+'" target="_blank" rel="noopener">直通车关键词数据.xls</a>':'直通车关键词数据.xls')+'</div></div>'+
+    '<div class="card"><div class="card-head"><h2>关键词逐日对比</h2><span class="hint">各工作表独立统计不叠加 · 切换上方日期查看当日完整明细与策略</span></div><div class="table-wrap"><table><thead><tr><th>数据日</th><th>关键词数</th><th>访客数（环比）</th><th>支付金额（环比）</th><th>支付转化率</th></tr></thead><tbody>'+historyRows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>词库分层与五类状态</h2><span class="hint">知识库§5.4 四层词库 · §5.5 关键词五类状态</span></div><div class="kw-two-col">'+
       '<div><h3>词库分层</h3><div class="table-wrap kw-scroll"><table><thead><tr><th>分层</th><th>词数</th><th>占比</th></tr></thead><tbody>'+layerRows+'</tbody></table></div></div>'+
       '<div><h3>关键词状态</h3><div class="table-wrap kw-scroll"><table><thead><tr><th>状态</th><th>词数</th><th style="text-align:left">处理方向</th></tr></thead><tbody>'+statusRows+'</tbody></table></div></div>'+
@@ -1735,12 +1751,12 @@ function keywordDoc(){
       '<div class="table-wrap kw-scroll"><table><thead><tr><th>关键词</th><th>分层</th><th>状态</th><th>访客</th><th>支付转化率</th><th>支付金额</th><th>支付买家</th><th>加购人数</th><th>UV价值</th></tr></thead><tbody id="keywordRows">'+kwTableBody(kwFilteredRows())+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>高访客零成交词</h2><span class="hint">访客≥20 且支付买家=0 · 先降价或暂停，不直接放量</span></div><div class="table-wrap kw-scroll"><table><thead><tr><th>关键词</th><th>访客</th><th>支付买家</th><th style="text-align:left">建议动作</th></tr></thead><tbody>'+highRows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>否定词候选</h2><span class="hint">每 3–5 天清理一次 · 保留 EHD 自有品牌词</span></div><div class="table-wrap kw-scroll"><table><thead><tr><th>关键词</th><th>访客</th><th style="text-align:left">判定原因</th></tr></thead><tbody>'+negRows+'</tbody></table></div></div>'+
-    '<div class="card ai-card"><div class="card-head"><h2>知识库策略建议</h2><span class="hint">《天猫运营SOP知识库》规则自动归因 · 共 '+((kw.advice||[]).length)+' 条</span></div><div class="ai-list">'+advice+'</div></div>';
-  const text=['EHD店铺经营分析 · 直通车关键词策略简报（数据日 '+esc(meta.date||'')+'，'+esc(meta.generatedAt||'')+'）',
+    '<div class="card ai-card"><div class="card-head"><h2>知识库策略建议</h2><span class="hint">《天猫运营SOP知识库》规则自动归因 · 共 '+((cur.advice||[]).length)+' 条</span></div><div class="ai-list">'+advice+'</div></div>';
+  const text=['EHD店铺经营分析 · 直通车关键词策略简报（数据日 '+esc(selDate)+'，'+esc(meta.generatedAt||'')+'）',
     ...stats.map(x=>x[0]+'：'+x[1]),'',
-    ...(kw.advice||[]).map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+a.title+'\n证据：'+a.evidence+'\n知识库依据：'+a.basis+'\n执行动作：'+a.action+(a.gap?'\n口径缺口：'+a.gap:''))
+    ...(cur.advice||[]).map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+a.title+'\n证据：'+a.evidence+'\n知识库依据：'+a.basis+'\n执行动作：'+a.action+(a.gap?'\n口径缺口：'+a.gap:''))
   ].join('\n');
-  return {html,text,stats,advice:kw.advice||[]};
+  return {html,text,stats,advice:cur.advice||[]};
 }
 function renderKeyword(){
   const doc=keywordDoc();
@@ -1846,7 +1862,7 @@ function renderData(){
   h+=`<tr><td>单品日报（月）</td><td>${Object.keys(D.period_data).length} 个月</td><td>${Object.keys(D.period_data).sort().join('、')}</td></tr>`;
   h+=`<tr><td>站外渠道（日级）</td><td>${Object.keys(D.ch_daily).length} 天</td><td>${(D.meta.ch_range||[]).join(' ~ ')}</td></tr>`;
   h+=`<tr><td>实时累计（每日数据·实时）</td><td>${num(rm.records)} 条 / ${num(rm.sections)} 个区块</td><td>${rr||'等待源表填数'}</td></tr>`;
-  h+=`<tr><td>直通车关键词</td><td>${num((D.keyword&&D.keyword.meta||{}).rowCount)} 条（最新日）</td><td>${esc((D.keyword&&D.keyword.meta||{}).source||'直通车关键词数据.xls')} · 数据日 ${esc((D.keyword&&D.keyword.meta||{}).date||'—')}，共 ${num(((D.keyword&&D.keyword.meta||{}).sheets||[]).length)} 张工作表</td></tr>`;
+  h+=`<tr><td>直通车关键词</td><td>${num((D.keyword&&D.keyword.meta||{}).rowCount)} 条（默认最新日，各日明细均保留）</td><td>${esc((D.keyword&&D.keyword.meta||{}).source||'直通车关键词数据.xls')} · 工作表：${((D.keyword&&D.keyword.meta||{}).sheets||[]).map(s=>esc(s.label)+' '+fmt0(s.rows)+'词').join(' / ')||'—'}</td></tr>`;
   h+=`<tr><td>站外UD（腾讯/抖音/全媒体）</td><td>${num((D.ud&&D.ud.summary||{}).days)} 天 / ${num((D.ud&&D.ud.meta||{}).sheetsActive)} 张有效表</td><td>${esc((D.ud&&D.ud.summary||{}).firstDate||'')} ~ ${esc((D.ud&&D.ud.summary||{}).lastDate||'')}</td></tr>`;
   h+='</tbody></table></div></div>';
   h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表 + 金山「直通车关键词数据」+ 飞书「EHD数据在线表-UDS、UDP、腾讯-2026年」。更新后运行对应 fetch/parse 脚本，再执行 parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
@@ -2137,6 +2153,7 @@ function bind(){
     if(e.target.id==='prodDaySel'){prodDaySel=e.target.value;prodDayDate='';renderProducts();return;}
     if(e.target.id==='prodDayDate'){prodDayDate=e.target.value;renderProducts();return;}
     if(e.target.id==='sopDateSel'){sopSelDate=e.target.value;renderAI();return;}
+    if(e.target.id==='keywordDateSel'){keywordDate=e.target.value;keywordSearch='';keywordLayer='';keywordStatus='';renderKeyword();return;}
     if(e.target.id==='keywordLayer'){keywordLayer=e.target.value;kwUpdateTable();return;}
     if(e.target.id==='keywordStatus'){keywordStatus=e.target.value;kwUpdateTable();return;}
     if(e.target.dataset.rangeStart){
