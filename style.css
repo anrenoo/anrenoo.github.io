@@ -389,7 +389,7 @@ body.locked .app{filter:blur(8px);user-select:none;pointer-events:none}
 
 /* 直通车关键词板块 */
 .kw-two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-.kw-scroll,.ud-scroll{max-height:520px;overflow:auto}
+.kw-scroll,.ud-scroll,.promo-scroll{max-height:520px;overflow:auto}
 .kw-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .kw-tools .input{flex:1;min-width:220px}
 .tb-global[hidden],.tb-kw[hidden]{display:none!important}
