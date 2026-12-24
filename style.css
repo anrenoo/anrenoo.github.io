@@ -392,6 +392,18 @@ body.locked .app{filter:blur(8px);user-select:none;pointer-events:none}
 .kw-scroll,.ud-scroll{max-height:520px;overflow:auto}
 .kw-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .kw-tools .input{flex:1;min-width:220px}
+.kw-datebar{background:var(--card);border:1px solid var(--brand);border-radius:12px;padding:14px 18px;margin-bottom:16px;box-shadow:0 3px 12px rgba(37,99,235,.08)}
+.kw-datebar-main{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.kw-date-label{font-size:14px;font-weight:700;color:var(--txt)}
+.kw-date-select{min-width:210px;font-weight:700;font-size:14px;border:2px solid var(--brand);color:var(--brand);background:var(--brand-soft)}
+.kw-date-badge{display:inline-flex;align-items:center;padding:5px 11px;border-radius:7px;background:var(--brand-soft);color:var(--brand);font-size:12px;font-weight:600}
+.kw-date-tip{margin-top:9px;font-size:12px;color:var(--muted)}
+.kw-day-badge{display:inline-flex;align-items:center;margin-left:8px;padding:2px 9px;border-radius:6px;background:var(--brand-soft);color:var(--brand);font-size:11px;font-weight:600;vertical-align:middle}
+.ai-stat .delta{font-size:11px;margin-top:5px;font-weight:600}
+.ai-stat .delta.up{color:var(--brand)}
+.ai-stat .delta.down{color:var(--txt2)}
+.ai-stat .delta.flat{color:var(--muted)}
+.kw-cur-row{background:var(--brand-soft)}
 
 /* 知识库每日策略 */
 .sop-cat{display:inline-flex;align-items:center;padding:2px 8px;border-radius:5px;background:var(--brand-soft);color:var(--brand);font-size:11px}
