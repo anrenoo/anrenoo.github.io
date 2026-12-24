@@ -1797,7 +1797,7 @@ function renderKeyword(){
   if(sel){sel._kwBound=true;sel.onchange=function(){switchKeywordDate(this.value);};}
   kwUpdateTable();
 }
-/* ===== 站外UD板块：飞书UDS/UDP/腾讯/全媒体在线表 + 天猫运营SOP知识库策略（跟随顶部时间条按日/周/月联动） ===== */
+/* ===== 站外推广分析板块：飞书UDS/UDP/腾讯/全媒体在线表 + 天猫运营SOP知识库策略（跟随顶部时间条按日/周/月联动） ===== */
 function udData(){ return D.ud||{}; }
 function udStatusPill(s){
   const cls=s==='投放中'||s==='放量中'?'green':s==='已停投'?'red':s==='尾量/小量'||s==='尾量/间歇'||s==='尾量/归因'?'amber':'';
@@ -1873,7 +1873,7 @@ function udAdvice(cur,prev,roiDelta,channels,products,dates){
   const bad=products.filter(p=>p.cost>=100&&p.roi<1).sort((a,b)=>a.roi-b.roi);
   bad.forEach(p=>out.push({
     level:'P0',cat:'止损信号',
-    title:p.name+'站外UD投产低于1，先暂停放量并修承接',
+    title:p.name+'站外推广分析投产低于1，先暂停放量并修承接',
     evidence:label+'消耗'+moneyV(p.cost)+'、成交'+moneyV(p.gmv)+'、ROI '+p.roi.toFixed(2)+'、订单'+fmt0(p.orders)+'，低于当期全渠道ROI '+cur.roi.toFixed(2)+'。',
     basis:'知识库§5.5「有点击无成交出价−20%/检查精准度」、§5.6「投产跌破利润线先修承接不加预算」。',
     action:'先停止该品加预算，核对价格/评价/SKU/优惠门槛与投放人群；承接修复前不恢复放量，也不与主力计划抢同一批人群。',
@@ -1985,10 +1985,10 @@ function udDoc(){
     '<div class="ai-action"><b>执行动作</b>'+esc(a.action)+'</div>'+
     (a.gap?'<div class="ai-src">口径缺口：'+esc(a.gap)+'</div>':'')+'</div>').join('');
   const noDataNote=(rangeStart&&rangeEnd&&dates.length&&(rangeStart>dates[dates.length-1]||rangeEnd<dates[0]))
-    ?'<div class="note">⚠ 所选范围无站外UD数据，展示最近可用日期 '+esc(dates[0])+'（非所选日期数据）</div>':'';
-  const html=noDataNote+'<div class="card"><div class="card-head"><h2>站外UD · '+esc(label)+'</h2><span class="hint">'+esc(meta.source||'EHD数据在线表-UDS、UDP、腾讯-2026年')+' · 按所选日期联动 · '+esc(dates[0]||'—')+' ~ '+esc(dates[dates.length-1]||'—')+'</span><button type="button" class="btn sm" id="copyUd">复制UD策略简报</button></div>'+
+    ?'<div class="note">⚠ 所选范围无站外推广分析数据，展示最近可用日期 '+esc(dates[0])+'（非所选日期数据）</div>':'';
+  const html=noDataNote+'<div class="card"><div class="card-head"><h2>站外推广分析 · '+esc(label)+'</h2><span class="hint">'+esc(meta.source||'EHD数据在线表-UDS、UDP、腾讯-2026年')+' · 按所选日期联动 · '+esc(dates[0]||'—')+' ~ '+esc(dates[dates.length-1]||'—')+'</span><button type="button" class="btn sm" id="copyUd">复制站外推广分析策略简报</button></div>'+
     '<div class="ai-hero">'+stats.map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div>'+
-    '<div class="hint">口径：'+prefix+'ROI = '+prefix+'成交金额 ÷ '+prefix+'花费，按所选周期先汇总再计算，不取日率平均；订单取「总成交量」；全渠道 = 腾讯UDS + 抖音UDS + 全媒体智汇投。源表自 '+esc(meta.cap||'')+' 起为 0 / #DIV/0! 占位，已截断。源表：<a href="'+esc(meta.url||'https://my.feishu.cn/wiki/TgwdwVhb4iONTMkPMK5cUe56ncb')+'" target="_blank" rel="noopener">飞书站外UD在线表</a></div></div>'+
+    '<div class="hint">口径：'+prefix+'ROI = '+prefix+'成交金额 ÷ '+prefix+'花费，按所选周期先汇总再计算，不取日率平均；订单取「总成交量」；全渠道 = 腾讯UDS + 抖音UDS + 全媒体智汇投。源表自 '+esc(meta.cap||'')+' 起为 0 / #DIV/0! 占位，已截断。源表：<a href="'+esc(meta.url||'https://my.feishu.cn/wiki/TgwdwVhb4iONTMkPMK5cUe56ncb')+'" target="_blank" rel="noopener">飞书站外推广分析在线表</a></div></div>'+
     '<div class="card"><div class="card-head"><h2>渠道结构</h2><span class="hint">按所选范围拆分 · 识别停投与尾量成交</span></div><div class="table-wrap ud-scroll"><table><thead><tr><th>渠道</th><th>状态</th><th>'+prefix+'消耗</th><th>消耗占比</th><th>'+prefix+'成交</th><th>ROI</th><th>订单</th><th>最新日消耗</th><th>有效投放天数</th></tr></thead><tbody>'+channelRows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>商品 / 投放对象拆分</h2><span class="hint">当前显示 <b id="udProductCount">'+per.products.length+' / '+per.products.length+'</b> 条 · 按'+prefix+'消耗降序</span></div>'+
       '<div class="kw-tools"><input type="search" id="udSearch" class="input" placeholder="搜索商品 / 平台 / 状态" value="'+esc(udSearch)+'"></div>'+
@@ -1997,8 +1997,8 @@ function udDoc(){
       '<div class="table-wrap ud-scroll"><table><thead><tr><th>日期</th><th>消耗</th><th>成交</th><th>ROI</th><th>ROI环比</th><th>订单</th><th>CPA</th><th>点击</th><th>转化率</th></tr></thead><tbody>'+dailyRows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>月度趋势</h2><span class="hint">全年参考（不随选日变化） · 1–11月为整月，12月为截至 '+esc((meta.cap||'').slice(5))+' 累计</span></div><div class="table-wrap"><table><thead><tr><th>月份</th><th>消耗</th><th>成交</th><th>ROI</th><th>订单</th></tr></thead><tbody>'+monthRows+'</tbody></table></div></div>'+
     '<div class="card ai-card"><div class="card-head"><h2>推荐调整策略</h2><span class="hint">《天猫运营SOP知识库》规则自动归因 · 当前范围 '+esc(label)+' · 共 '+per.advice.length+' 条</span></div><div class="ai-list">'+adviceHtml+'</div></div>'+
-    '<div class="card"><h3>口径与红线</h3><div class="hint">站外UD为站外效果口径，源表缺货品成本、物流包装、平台佣金、优惠让利与退款摊销，<b>不能计算保本投产比</b>，不把账面ROI当利润线；信息流CTR不机械套用搜索CTR参考线。抖音UDS与全媒体智汇投12/9后零消耗仍有成交，属归因尾量，不据此算ROI。退款率(t+1/t+7/t+30)在12月多为空白，放量前须结合店铺退款率核实承接。</div></div>';
-  const text=['EHD店铺经营分析 · 站外UD策略简报（'+label+'）',
+    '<div class="card"><h3>口径与红线</h3><div class="hint">站外推广分析为站外效果口径，源表缺货品成本、物流包装、平台佣金、优惠让利与退款摊销，<b>不能计算保本投产比</b>，不把账面ROI当利润线；信息流CTR不机械套用搜索CTR参考线。抖音UDS与全媒体智汇投12/9后零消耗仍有成交，属归因尾量，不据此算ROI。退款率(t+1/t+7/t+30)在12月多为空白，放量前须结合店铺退款率核实承接。</div></div>';
+  const text=['EHD店铺经营分析 · 站外推广分析策略简报（'+label+'）',
     ...stats.map(x=>x[0]+'：'+x[1]),'',
     ...per.advice.map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+a.title+'\n证据：'+a.evidence+'\n知识库依据：'+a.basis+'\n执行动作：'+a.action+(a.gap?'\n口径缺口：'+a.gap:''))
   ].join('\n');
@@ -2218,7 +2218,7 @@ function promoDoc(){
     '<div class="card"><div class="card-head"><h2>场景逐日明细</h2><span class="hint">按场景筛选所选周期核心指标</span><div class="kw-tools" style="margin:0"><select id="promoSceneSel" class="select">'+sceneOptions+'</select></div></div>'+
       '<div class="table-wrap promo-scroll"><table><thead><tr><th>日期</th><th>花费</th><th>成交</th><th>ROI</th><th>点击</th><th>点击率</th><th>CPC</th><th>点击转化率</th><th>加购率</th><th>成交笔数</th><th>引导访问量</th></tr></thead><tbody>'+sceneDetailRows+'</tbody></table></div></div>'+
     '<div class="card ai-card"><div class="card-head"><h2>知识库策略建议 · '+esc(label)+'</h2><span class="hint">《天猫运营SOP知识库》规则自动归因 · 共 '+advice.length+' 条</span></div><div class="ai-list">'+adviceHtml+'</div></div>'+
-    '<div class="card"><h3>口径与红线</h3><div class="hint">站内推广账面 ROI 不等于利润线。知识库 §5.1：保本投产比 = 成交金额 ÷ 可支配推广费 = 1 ÷ 推广费率，可支配推广费须扣货品成本、物流包装、平台佣金与手续费、优惠让利、售后退款摊销与固定费用分摊（赠品小样必须计提）；本表无上述字段，<b>不计算保本投产比、不臆造利润线</b>。§5.3 预算紧张宁砍人群推广也要保住关键词推广；§5.6 全站推广严禁 0 销量低权重新品与暴力烧钱，预算按基准→+30%→+30% 阶梯递增；§8.1 任一核心指标较昨日下滑超 20% 先报主管。关键词推广 ≈ 店铺日报「直通车费用」，人群推广 ≈ 引力，货品全站推广 ≈ 全站，跨表核对时按此映射，不与站外UD折后口径混用。</div></div>';
+    '<div class="card"><h3>口径与红线</h3><div class="hint">站内推广账面 ROI 不等于利润线。知识库 §5.1：保本投产比 = 成交金额 ÷ 可支配推广费 = 1 ÷ 推广费率，可支配推广费须扣货品成本、物流包装、平台佣金与手续费、优惠让利、售后退款摊销与固定费用分摊（赠品小样必须计提）；本表无上述字段，<b>不计算保本投产比、不臆造利润线</b>。§5.3 预算紧张宁砍人群推广也要保住关键词推广；§5.6 全站推广严禁 0 销量低权重新品与暴力烧钱，预算按基准→+30%→+30% 阶梯递增；§8.1 任一核心指标较昨日下滑超 20% 先报主管。关键词推广 ≈ 店铺日报「直通车费用」，人群推广 ≈ 引力，货品全站推广 ≈ 全站，跨表核对时按此映射，不与站外推广分析折后口径混用。</div></div>';
   const text=['EHD店铺经营分析 · 站内推广分析策略简报（'+esc(label)+'，源表 '+esc((meta.range||[]).join(' ~ '))+'）',
     ...stats.map(x=>x[0]+'：'+x[1]),'',
     ...advice.map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+a.title+'\n证据：'+a.evidence+'\n知识库依据：'+a.basis+'\n执行动作：'+a.action+(a.gap?'\n口径缺口：'+a.gap:''))
@@ -2242,14 +2242,14 @@ function renderData(){
   h+=`<tr><td>站外渠道（日级）</td><td>${Object.keys(D.ch_daily).length} 天</td><td>${(D.meta.ch_range||[]).join(' ~ ')}</td></tr>`;
   h+=`<tr><td>实时累计（每日数据·实时）</td><td>${num(rm.records)} 条 / ${num(rm.sections)} 个区块</td><td>${rr||'等待源表填数'}</td></tr>`;
   h+=`<tr><td>直通车关键词</td><td>${num((D.keyword&&D.keyword.meta||{}).rowCount)} 条（默认最新日，各日明细均保留）</td><td>${esc((D.keyword&&D.keyword.meta||{}).source||'直通车关键词数据.xls')} · 工作表：${((D.keyword&&D.keyword.meta||{}).sheets||[]).map(s=>esc(s.label)+' '+fmt0(s.rows)+'词').join(' / ')||'—'}</td></tr>`;
-  h+=`<tr><td>站外UD（腾讯/抖音/全媒体）</td><td>${num((D.ud&&D.ud.summary||{}).days)} 天 / ${num((D.ud&&D.ud.meta||{}).sheetsActive)} 张有效表</td><td>${esc((D.ud&&D.ud.summary||{}).firstDate||'')} ~ ${esc((D.ud&&D.ud.summary||{}).lastDate||'')}</td></tr>`;
+  h+=`<tr><td>站外推广分析（腾讯/抖音/全媒体）</td><td>${num((D.ud&&D.ud.summary||{}).days)} 天 / ${num((D.ud&&D.ud.meta||{}).sheetsActive)} 张有效表</td><td>${esc((D.ud&&D.ud.summary||{}).firstDate||'')} ~ ${esc((D.ud&&D.ud.summary||{}).lastDate||'')}</td></tr>`;
   h+=`<tr><td>站内营销推广数据表（营销场景报表）</td><td>${num((D.promo&&D.promo.meta||{}).rowCount)} 行 / ${num((D.promo&&D.promo.meta||{}).days)} 天 / ${num((D.promo&&D.promo.scenes||[]).length)} 个场景</td><td>${esc((((D.promo&&D.promo.meta)||{}).range||[]).join(' ~ '))} · ${esc((D.promo&&D.promo.meta||{}).source||'营销场景报表.xlsx')}</td></tr>`;
   h+='</tbody></table></div></div>';
   h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表 + 金山「直通车关键词数据」+ 金山「站内营销推广数据表（营销场景报表.xlsx）」+ 飞书「EHD数据在线表-UDS、UDP、腾讯-2026年」。更新后运行对应 fetch/parse 脚本，再执行 parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
   h+=`<div class="card"><h3>实时累计导入接口</h3><div class="hint">店铺总览 / 单品分析 / 推流分析三块页面已接入 <b>每日数据（实时）</b> 源表：店铺数据区块进入店铺总览与推流分析，商品区块进入单品分析。列「今日实时」单独展示，历史日期列按所选月份累计；比率/ROI/客单价类指标取最新日值，不求和。</div><div class="hint">源表：<a href="${esc(rm.url||'https://www.kdocs.cn/l/crRry1BQID9K')}" target="_blank" rel="noopener">每日数据（实时）</a> · 工作簿 ID <b>${esc(rm.fileId||'PaUNDNNRKxMKWhXHAaUyxxjS7s7eEhWSr')}</b></div></div>`;
   $('#page-data').innerHTML=h;
 }
-const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['推流分析','店铺总体 · 流量转化 · 站内投放 / 站外投放 · ROI'],alerts:['预警中心','分级待办清单'],ai:['AI 策略建议','全量数据源归因 · 可执行策略方向'],keyword:['直通车关键词','词库分层 · 五类状态 · 否定词 · 知识库策略'],ud:['站外UD','腾讯/抖音/全媒体 · 逐日趋势 · 商品拆分 · 知识库策略'],promo:['站内推广分析','营销场景结构 · 预算占比 · 逐日趋势 · 知识库策略'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','周/月数据自动拉取 · 优化动作与策略'],data:['数据管理','已接入数据表']};
+const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['推流分析','店铺总体 · 流量转化 · 站内投放 / 站外投放 · ROI'],alerts:['预警中心','分级待办清单'],ai:['AI 策略建议','全量数据源归因 · 可执行策略方向'],keyword:['直通车关键词','词库分层 · 五类状态 · 否定词 · 知识库策略'],ud:['站外推广分析','腾讯/抖音/全媒体 · 逐日趋势 · 商品拆分 · 知识库策略'],promo:['站内推广分析','营销场景结构 · 预算占比 · 逐日趋势 · 知识库策略'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','周/月数据自动拉取 · 优化动作与策略'],data:['数据管理','已接入数据表']};
 /* 时间条控制 + 每个板块独立浮窗 */
 function setBoardGran(board,g,noRender){
   const st=R[board];
@@ -2472,7 +2472,7 @@ function syncTimebar(){
   $$('#timebar .tb-global').forEach(el=>{el.hidden=isKw;});
   const box=$('#tbKeyword'); if(box) box.hidden=!isKw;
   const note=$('#timebar .tb-note');
-  if(note) note.textContent=curPage==='promo'?'站内推广分析按此时间范围选日/周/月联动 · 点日期选日':curPage==='ud'?'站外UD按此时间范围选日/周/月联动 · 点日期选日':'三个板块共用此时间范围 · 点日期打开日历浮窗';
+  if(note) note.textContent=curPage==='promo'?'站内推广分析按此时间范围选日/周/月联动 · 点日期选日':curPage==='ud'?'站外推广分析按此时间范围选日/周/月联动 · 点日期选日':'三个板块共用此时间范围 · 点日期打开日历浮窗';
   if(isKw) return;
   $$('#granSeg button').forEach(b=>b.classList.toggle('on',b.dataset.gran===curGran));
   const pick=$('#datePick'); if(pick) pick.dataset.mode=curGran;
@@ -2587,8 +2587,8 @@ function bind(){
       return;
     }
     if(e.target.id==='copyUd'){
-      if(!udText){toast('该周期暂无站外UD策略简报');return;}
-      try{navigator.clipboard.writeText(udText).then(()=>toast('已复制站外UD策略简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
+      if(!udText){toast('该周期暂无站外推广分析策略简报');return;}
+      try{navigator.clipboard.writeText(udText).then(()=>toast('已复制站外推广分析策略简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
       return;
     }
     if(e.target.id==='copyPromo'){
