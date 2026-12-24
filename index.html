@@ -4,8 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EHD店铺经营分析 · 店铺/单品/关键词/推广/预警/周报/月报</title>
-<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
-<link rel="stylesheet" href="style.css?v=20261224i">
+<link rel="stylesheet" href="style.css?v=20261224j">
 </head>
 <body>
 <div class="lock-screen" id="lockScreen">
@@ -16,7 +15,7 @@
     <input type="password" id="lockPwd" class="lock-input" placeholder="访问密码" autocomplete="current-password">
     <button type="button" id="lockBtn" class="lock-btn">进入看板</button>
     <div class="lock-err" id="lockErr"></div>
-    <div class="lock-note">密码仅做前端访问控制，刷新或关闭标签页后需重新输入</div>
+    <div class="lock-note">密码仅做前端访问控制，刷新或关闭标签页后需重新输入 · <a href="https://anrenoo.gicp.fun/" style="color:#4f7cff;text-decoration:none">国内极速入口 ↗</a></div>
   </div>
 </div>
 <div class="app">
@@ -98,7 +97,17 @@
 <div class="alert-detail" id="alertDetailModal"></div>
 <div class="alert-detail" id="alertRuleModal"></div>
 
-<script src="data-core.js?v=20261224i"></script>
-<script src="app2-20261224i.js?v=20261224i"></script>
+<script src="data-core.js?v=20261224j"></script>
+<script src="app2-20261224j.js?v=20261224j"></script>
+<script>
+/* 第三方统计脚本延后到首屏完成后加载，避免抢占国内慢链路的首屏带宽 */
+window.addEventListener('load',function(){setTimeout(function(){
+  try{
+    var s=document.createElement('script');s.async=true;
+    s.src='https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js';
+    document.head.appendChild(s);
+  }catch(e){}
+},3000);});
+</script>
 </body>
 </html>
