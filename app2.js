@@ -2004,10 +2004,82 @@ function udDoc(){
   ].join('\n');
   return {html,text,advice:per.advice};
 }
+/* ===== 腾讯UD推广计划分析与调整（麦斯真实成交口径 · 静态快照 2026-12-01~12-24） ===== */
+let udPlanAction='';
+function udPlanData(){ return D.ud_plan||{}; }
+function udPlanFilter(v){ udPlanAction=v||''; renderUD(); }
+function udPlanBadge(a){
+  const cls=a==='加量'||a==='加量测试'?'down':(a==='收缩'||a==='关停'?'up':'');
+  return '<span class="'+cls+'"><b>'+esc(a)+'</b></span>';
+}
+function udPlanText(){
+  const p=udPlanData();
+  if(!p||!p.rows||!p.rows.length) return '';
+  const m=p.meta||{}, rc=p.reconciliation||{}, t=p.total||{}, cnt=p.counts||{};
+  const out=['EHD店铺经营分析 · 腾讯UD推广计划分析与调整（'+esc(m.range||'')+' · 麦斯真实成交口径）',
+    '样本：'+(m.sample||'')+'，共 '+p.rows.length+' 条；合计消耗 ¥'+fmt0(t.cost)+'、成交 ¥'+fmt0(t.gmv)+'、成交ROI '+num(t.roi).toFixed(2),
+    '口径对照：真实成交ROI '+num(rc.realDealRoi).toFixed(2)+' / 下单ROI '+num(rc.realOrderRoi).toFixed(2)+'；腾讯广告后台回传ROI '+num(rc.adqRoi).toFixed(2)+'（仅回传约37%下单、42%成交，后端成交以麦斯为准）',
+    '调整分档：加量 '+(cnt['加量']||0)+' / 加量测试 '+(cnt['加量测试']||0)+' / 维持 '+(cnt['维持']||0)+' / 收缩 '+(cnt['收缩']||0)+' / 关停 '+(cnt['关停']||0),''];
+  (p.advice||[]).forEach((a,i)=>out.push((i+1)+'. '+a));
+  out.push('','【加量执行清单】');
+  (p.scaleUp||[]).forEach(s=>out.push('['+s.priority+'] '+s.name+'（ID '+s.adId+' / 账户 '+s.accountId+'）消耗¥'+fmt0(s.cost)+' ROI '+num(s.roi).toFixed(2)+' → '+s.method+'：'+s.do));
+  out.push('','【全部计划调整明细】');
+  (p.rows||[]).forEach(r=>out.push(r.action+' | '+r.name+' | 消耗¥'+fmt0(r.cost)+' | 转化'+r.conv+' | 下单'+r.orders+' | 成交'+r.deals+' | 成交¥'+fmt0(r.gmv)+' | 成交ROI '+num(r.roi).toFixed(2)+' | 下单ROI '+num(r.orderRoi).toFixed(2)+' | '+r.reason));
+  out.push('','【加量方式】');
+  ((p.rules||{}).scaleMethods||[]).forEach(x=>out.push(x.name+'：适用 '+x.when+'；'+x.how));
+  out.push('','【三条铁律】');
+  ((p.rules||{}).ironRules||[]).forEach((x,i)=>out.push((i+1)+'. '+x));
+  out.push('','【数值拉齐三步】');
+  ((p.rules||{}).fixSteps||[]).forEach((x,i)=>out.push((i+1)+'. '+x));
+  out.push('','口径红线：知识库§5.1保本投产比需扣货品成本/物流/佣金/让利/退款摊销，本表缺成本字段，不计算保本线，不臆造利润线。');
+  return out.join('\n');
+}
+function udPlanHtml(){
+  const p=udPlanData();
+  if(!p||!p.rows||!p.rows.length) return '';
+  const m=p.meta||{}, rc=p.reconciliation||{}, t=p.total||{}, cnt=p.counts||{}, rules=p.rules||{};
+  const acts=['加量','加量测试','维持','收缩','关停'];
+  const rows=udPlanAction?p.rows.filter(r=>r.action===udPlanAction):p.rows;
+  const statHtml=[
+    ['40条有效广告',p.rows.length+' 条'],
+    ['样本合计消耗','¥'+fmtW(t.cost)],
+    ['样本合计成交','¥'+fmtW(t.gmv)],
+    ['真实成交ROI',num(t.roi).toFixed(2)],
+    ['后台回传ROI',num(rc.adqRoi).toFixed(2)],
+    ['真实下单ROI',num(rc.realOrderRoi).toFixed(2)]
+  ].map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('');
+  const filterOpts='<option value="">全部调整建议（'+p.rows.length+'）</option>'+acts.map(a=>'<option value="'+esc(a)+'"'+(udPlanAction===a?' selected':'')+'>'+esc(a)+'（'+(cnt[a]||0)+'）</option>').join('');
+  const planRows=rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>¥'+fmt0(r.cost)+'</td><td>'+fmt0(r.conv)+'</td><td>'+fmt0(r.orders)+'</td><td>'+fmt0(r.deals)+'</td><td>¥'+fmt0(r.gmv)+'</td>'+
+    '<td class="'+(r.roi>=2?'down':r.roi<1?'up':'')+'"><b>'+num(r.roi).toFixed(2)+'</b></td><td>'+num(r.orderRoi).toFixed(2)+'</td><td>'+udPlanBadge(r.action)+'</td><td>'+esc(r.reason)+'</td></tr>').join('')||
+    '<tr><td colspan="10" class="muted" style="text-align:center">该档位无计划</td></tr>';
+  const scaleRows=(p.scaleUp||[]).map(s=>'<tr><td class="'+(s.priority==='高'?'up':'')+'"><b>'+esc(s.priority)+'</b></td><td>'+esc(s.name)+'</td><td>'+esc(s.adId)+'</td><td>'+esc(s.accountId)+'</td><td>¥'+fmt0(s.cost)+'</td>'+
+    '<td><b>'+num(s.roi).toFixed(2)+'</b></td><td>'+esc(s.method)+'</td><td>'+esc(s.do)+'</td></tr>').join('');
+  const adviceHtml=(p.advice||[]).map(a=>{
+    const lv=(String(a).match(/^P[012]/)||['P2'])[0];
+    return '<div class="ai-item '+lv.toLowerCase()+'"><div class="ai-head"><span class="ai-tag '+lv.toLowerCase()+'">'+lv+'</span><b>'+esc(a.replace(/^P[012]\s*/,''))+'</b></div></div>';
+  }).join('');
+  const methodHtml=(rules.scaleMethods||[]).map(x=>'<div class="ai-item"><div class="ai-head"><b>'+esc(x.name)+'</b></div><div class="ai-evidence"><b>适用</b>'+esc(x.when)+'</div><div class="ai-action"><b>操作</b>'+esc(x.how)+'</div></div>').join('');
+  const ruleRows=(rules.threshold||[]).map(r=>'<tr><td>'+udPlanBadge(r.action)+'</td><td>'+esc(r.rule)+'</td><td>'+(cnt[r.action]||0)+' 条</td></tr>').join('');
+  return '<div class="card ai-card"><div class="card-head"><h2>腾讯UD推广计划分析与调整</h2><span class="hint">分析快照 · '+esc(m.range||'')+' · '+esc(m.source||'麦斯真实成交数据')+' · 不随顶部时间条变化</span><button type="button" class="btn sm" id="copyUdPlan">复制计划执行简报</button></div>'+
+    '<div class="ai-hero">'+statHtml+'</div>'+
+    '<div class="note">口径拉齐：'+esc(rc.note||'')+' 全盘消耗 ¥'+fmtW(rc.costMaiSi)+'、下单 '+fmt0(rc.orders)+'、成交 '+fmt0(rc.deals)+'、成交 ¥'+fmtW(rc.gmv)+'；真实成交ROI '+num(rc.realDealRoi).toFixed(2)+' / 下单ROI '+num(rc.realOrderRoi).toFixed(2)+'，而非后台回传ROI '+num(rc.adqRoi).toFixed(2)+'。</div>'+
+    '<div class="hint">样本口径：'+esc(m.sample||'')+'，按真实成交ROI降序；样本合计消耗 ¥'+fmt0(t.cost)+'、成交 ¥'+fmt0(t.gmv)+'、ROI '+num(t.roi).toFixed(2)+'。</div></div>'+
+    '<div class="card"><div class="card-head"><h2>计划调整明细（40 条）</h2><span class="hint">当前显示 '+rows.length+' / '+p.rows.length+' 条 · 按成交ROI降序</span></div>'+
+      '<div class="kw-tools"><select id="udPlanActionSel" class="input" onchange="udPlanFilter(this.value)">'+filterOpts+'</select></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>广告名称</th><th>消耗</th><th>转化数</th><th>下单量</th><th>成交量</th><th>成交金额</th><th>成交ROI</th><th>下单ROI</th><th>调整建议</th><th>理由</th></tr></thead><tbody>'+planRows+'</tbody></table></div></div>'+
+    '<div class="card"><div class="card-head"><h2>加量执行清单（含广告ID，后台可直接搜索）</h2><span class="hint">共 '+(p.scaleUp||[]).length+' 条高ROI广告 · 阶梯加量，不翻倍</span></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>优先级</th><th>广告名称</th><th>广告ID</th><th>账户ID</th><th>消耗</th><th>成交ROI</th><th>加量方式</th><th>具体动作</th></tr></thead><tbody>'+scaleRows+'</tbody></table></div></div>'+
+    '<div class="card ai-card"><div class="card-head"><h2>怎么调整 · 分档规则与加量方式</h2><span class="hint">基于麦斯真实成交ROI · 知识库§5.1保本线口径红线</span></div>'+
+      '<div class="table-wrap"><table><thead><tr><th>调整建议</th><th>判定规则</th><th>条数</th></tr></thead><tbody>'+ruleRows+'</tbody></table></div>'+
+      '<div class="ai-list">'+methodHtml+'</div>'+
+      '<h3>加量三条铁律</h3><div class="hint">'+(rules.ironRules||[]).map((x,i)=>(i+1)+'. '+esc(x)).join('<br>')+'</div>'+
+      '<h3>数值拉齐三步（治本）</h3><div class="hint">'+(rules.fixSteps||[]).map((x,i)=>(i+1)+'. '+esc(x)).join('<br>')+'</div></div>'+
+    '<div class="card ai-card"><div class="card-head"><h2>计划分析结论与执行优先级</h2><span class="hint">P0 先止血 → P1 调结构 → P2 口径红线</span></div><div class="ai-list">'+adviceHtml+'</div></div>';
+}
 function renderUD(){
   const doc=udDoc();
   udText=doc.text;
-  $('#page-ud').innerHTML=doc.html;
+  $('#page-ud').innerHTML=doc.html+udPlanHtml();
   udUpdateProducts();
 }
 /* ===== 站内推广分析板块：金山「营销场景报表.xlsx」+ 天猫运营SOP知识库策略（跟随顶部时间条按日/周/月联动） ===== */
@@ -2243,6 +2315,8 @@ function renderData(){
   h+=`<tr><td>实时累计（每日数据·实时）</td><td>${num(rm.records)} 条 / ${num(rm.sections)} 个区块</td><td>${rr||'等待源表填数'}</td></tr>`;
   h+=`<tr><td>直通车关键词</td><td>${num((D.keyword&&D.keyword.meta||{}).rowCount)} 条（默认最新日，各日明细均保留）</td><td>${esc((D.keyword&&D.keyword.meta||{}).source||'直通车关键词数据.xls')} · 工作表：${((D.keyword&&D.keyword.meta||{}).sheets||[]).map(s=>esc(s.label)+' '+fmt0(s.rows)+'词').join(' / ')||'—'}</td></tr>`;
   h+=`<tr><td>站外推广分析（腾讯/抖音/全媒体）</td><td>${num((D.ud&&D.ud.summary||{}).days)} 天 / ${num((D.ud&&D.ud.meta||{}).sheetsActive)} 张有效表</td><td>${esc((D.ud&&D.ud.summary||{}).firstDate||'')} ~ ${esc((D.ud&&D.ud.summary||{}).lastDate||'')}</td></tr>`;
+  const up=udPlanData();
+  if(up&&up.rows&&up.rows.length) h+=`<tr><td>腾讯UD推广计划分析（麦斯真实成交口径）</td><td>${up.rows.length} 条计划 / ${(up.scaleUp||[]).length} 条加量清单</td><td>${esc((up.meta||{}).range||'')}</td></tr>`;
   h+=`<tr><td>站内营销推广数据表（营销场景报表）</td><td>${num((D.promo&&D.promo.meta||{}).rowCount)} 行 / ${num((D.promo&&D.promo.meta||{}).days)} 天 / ${num((D.promo&&D.promo.scenes||[]).length)} 个场景</td><td>${esc((((D.promo&&D.promo.meta)||{}).range||[]).join(' ~ '))} · ${esc((D.promo&&D.promo.meta||{}).source||'营销场景报表.xlsx')}</td></tr>`;
   h+='</tbody></table></div></div>';
   h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表 + 金山「直通车关键词数据」+ 金山「站内营销推广数据表（营销场景报表.xlsx）」+ 飞书「EHD数据在线表-UDS、UDP、腾讯-2026年」。更新后运行对应 fetch/parse 脚本，再执行 parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
@@ -2589,6 +2663,12 @@ function bind(){
     if(e.target.id==='copyUd'){
       if(!udText){toast('该周期暂无站外推广分析策略简报');return;}
       try{navigator.clipboard.writeText(udText).then(()=>toast('已复制站外推广分析策略简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
+      return;
+    }
+    if(e.target.id==='copyUdPlan'){
+      const t=udPlanText();
+      if(!t){toast('暂无腾讯UD推广计划分析简报');return;}
+      try{navigator.clipboard.writeText(t).then(()=>toast('已复制腾讯UD推广计划执行简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
       return;
     }
     if(e.target.id==='copyPromo'){
