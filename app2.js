@@ -12,6 +12,14 @@ const SCRIPT_VERSION=(function(){
   }catch(e){ return ''; }
 })();
 function fullDataUrl(){ return 'data-full.js'+(SCRIPT_VERSION?'?v='+SCRIPT_VERSION:''); }
+function mergePromoDims(src){
+  if(!src||!D.promo||!D.promo.dims) return false;
+  Object.keys(src).forEach(k=>{
+    if(D.promo.dims[k]) D.promo.dims[k].byDate=src[k];
+  });
+  return true;
+}
+mergePromoDims(window.__EHD_PROMO_DIMS__);
 function mergeFullData(){
   const f=window.__EHD_FULL_DATA__;
   if(!f) return false;
@@ -19,6 +27,7 @@ function mergeFullData(){
   if(f.targets) D.targets=f.targets;
   if(f.prod_report) D.prod_report=f.prod_report;
   if(f.prod_daily) D.prod_daily=f.prod_daily;
+  mergePromoDims(f.promo_dims_bydate);
   return true;
 }
 function loadFullData(){
@@ -35,9 +44,22 @@ function loadFullData(){
   });
   return fullDataPromise;
 }
+function renderAllKeepFocus(){
+  const ae=document.activeElement, id=ae&&ae.id;
+  const pos=(ae&&ae.selectionStart!=null)?[ae.selectionStart,ae.selectionEnd]:null;
+  const val=(id&&ae.value!=null)?ae.value:null;
+  renderAll();
+  if(id){
+    const el=$( '#'+id );
+    if(el){
+      if(val!=null&&el.value!==val) el.value=val;
+      try{ if(pos&&el.focus){el.focus();el.setSelectionRange(pos[0],pos[1]);} else if(el.focus) el.focus(); }catch(err){}
+    }
+  }
+}
 function maybeLoadFullData(){
   if(window.__EHD_FULL_DATA__||fullDataPromise) return;
-  loadFullData().then(ok=>{ if(ok) renderAll(); });
+  loadFullData().then(ok=>{ if(ok) renderAllKeepFocus(); });
 }
 /* 首屏渲染完成后空闲预加载完整历史，避免切换板块或查看历史日期时等待 */
 function scheduleIdleFullData(){
@@ -77,7 +99,7 @@ const fmtW = n=>{const v=num(n);return Math.abs(v)>=10000?(v/10000).toFixed(1)+'
 const pct = v=>isFinite(v)?(num(v)*100).toFixed(1)+'%':'—';
 const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sortedDates = obj=>Object.keys(obj||{}).sort();
-let curPage='overview', curReport='daily', collabKind='weekly', collabText='', curProduct='', productSearch='', prodDaySel='', prodDaySearch='', prodDayDate='', prodDayText='', reportText='', aiText='', keywordText='', keywordDate='', keywordSearch='', keywordLayer='', keywordStatus='', udText='', udSearch='', promoText='', promoScene='', focusAlertId='', sopSelDate='';
+let curPage='overview', curReport='daily', collabKind='weekly', collabText='', curProduct='', productSearch='', prodDaySel='', prodDaySearch='', prodDayDate='', prodDayText='', reportText='', aiText='', keywordText='', keywordDate='', keywordSearch='', keywordLayer='', keywordStatus='', udText='', udSearch='', promoText='', promoScene='', promoDimTab='plans', promoDimSearch='', focusAlertId='', sopSelDate='';
 let alertIndex={};
 const DEFAULT_ALERT_RULES={stationWatch:2.2,stationUrgent:1.9,outWatch:1.9,outUrgent:1.6,salesWatch:10,salesUrgent:15,prodSlideDays:2};
 function loadAlertRules(){
@@ -1485,7 +1507,7 @@ function aiDataSources(){
     ['猫红单品日报',objRange((((D.prod_report||{})['防脱防断洗发水']||{}).daily)||{}),'单品GSV / 推广费率 / 目标进度'],
     ['EHD打品监控表',objRange(D.shop),'店铺总体流量 / 转化 / 搜索词 / 商品明细'],
     ['站内投放（店铺日报）',objRange(D.shop_promo),'直通车 / 引力 / 全站 / 短视频'],
-    ['站内营销推广数据表',((D.promo&&D.promo.meta)||{}).range?D.promo.meta.range.join(' ~ '):'—','场景花费 / 成交 / 账面ROI / 点击 / 加购 / 成交漏斗'],
+    ['天猫万相台多维报表',((D.promo&&D.promo.meta)||{}).range?D.promo.meta.range.join(' ~ '):'—','计划 / 关键词 / 内容 / 人群 / 创意 / 地域 · 场景花费 / 成交 / 账面ROI / 点击 / 加购 / 成交漏斗'],
     ['站外投放（店铺日报）',objRange(D.ch_spend),'小红书 / B站 / 抖音UD / 微博 / 腾讯'],
     ['实时累计源表',(m.dateRange||[]).join(' ~ ')||'—',`${num(m.records)} 条数值 · ${num(m.sections)} 个区块`],
     ['月度目标进度表',Object.keys(D.targets?.targets?.months||{}).join('、')||'—','GSV / L2 / 费比 / 站外目标'],
@@ -1918,7 +1940,7 @@ function udAdvice(cur,prev,roiDelta,channels,products,dates){
     evidence:label+'曝光'+fmt0(cur.imp)+'、点击'+fmt0(cur.clicks)+'、CTR '+pct(cur.ctr)+'、CVR '+pct(cur.cvr)+'；源表缺货品成本、物流包装、平台佣金、优惠让利与退款摊销。已按'+esc(meta.cap||'')+'截断0占位。',
     basis:'知识库§5.1保本投产比=1÷可支配推广费率、§5.5参考线（搜索CTR/CVR）仅作快速定位，站外信息流CTR不可机械套用搜索阈值。',
     action:'补齐成本与退款分摊后再设保本线；站外CTR按自身历史横向比较，优先看ROI、CPA、CVR与退款率趋势，不直接套用搜索CTR 2%警戒线。',
-    gap:'源表12/22+全0与#DIV/0!为预填占位；抖音UDS/全媒体0消耗仍有成交属归因尾量，不据此计算ROI。'});
+    gap:'源表'+(meta.cap?addDays(meta.cap,1)+'起':'后续')+'全0与#DIV/0!为预填占位；抖音UDS/全媒体0消耗仍有成交属归因尾量，不据此计算ROI。'});
   return out;
 }
 let udCurPeriod=null;
@@ -1988,7 +2010,7 @@ function udDoc(){
     ?'<div class="note">⚠ 所选范围无站外推广分析数据，展示最近可用日期 '+esc(dates[0])+'（非所选日期数据）</div>':'';
   const html=noDataNote+'<div class="card"><div class="card-head"><h2>站外推广分析 · '+esc(label)+'</h2><span class="hint">'+esc(meta.source||'EHD数据在线表-UDS、UDP、腾讯-2026年')+' · 按所选日期联动 · '+esc(dates[0]||'—')+' ~ '+esc(dates[dates.length-1]||'—')+'</span><button type="button" class="btn sm" id="copyUd">复制站外推广分析策略简报</button></div>'+
     '<div class="ai-hero">'+stats.map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div>'+
-    '<div class="hint">口径：'+prefix+'ROI = '+prefix+'成交金额 ÷ '+prefix+'花费，按所选周期先汇总再计算，不取日率平均；订单取「总成交量」；全渠道 = 腾讯UDS + 抖音UDS + 全媒体智汇投。源表自 '+esc(meta.cap||'')+' 起为 0 / #DIV/0! 占位，已截断。源表：<a href="'+esc(meta.url||'https://my.feishu.cn/wiki/TgwdwVhb4iONTMkPMK5cUe56ncb')+'" target="_blank" rel="noopener">飞书站外推广分析在线表</a></div></div>'+
+    '<div class="hint">口径：'+prefix+'ROI = '+prefix+'成交金额 ÷ '+prefix+'花费，按所选周期先汇总再计算，不取日率平均；订单取「总成交量」；全渠道 = 腾讯UDS + 抖音UDS + 全媒体智汇投。源表自 '+esc(meta.cap?addDays(meta.cap,1):'—')+' 起为 0 / #DIV/0! 占位，已截断。源表：<a href="'+esc(meta.url||'https://my.feishu.cn/wiki/TgwdwVhb4iONTMkPMK5cUe56ncb')+'" target="_blank" rel="noopener">飞书站外推广分析在线表</a></div></div>'+
     '<div class="card"><div class="card-head"><h2>渠道结构</h2><span class="hint">按所选范围拆分 · 识别停投与尾量成交</span></div><div class="table-wrap ud-scroll"><table><thead><tr><th>渠道</th><th>状态</th><th>'+prefix+'消耗</th><th>消耗占比</th><th>'+prefix+'成交</th><th>ROI</th><th>订单</th><th>最新日消耗</th><th>有效投放天数</th></tr></thead><tbody>'+channelRows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>商品 / 投放对象拆分</h2><span class="hint">当前显示 <b id="udProductCount">'+per.products.length+' / '+per.products.length+'</b> 条 · 按'+prefix+'消耗降序</span></div>'+
       '<div class="kw-tools"><input type="search" id="udSearch" class="input" placeholder="搜索商品 / 平台 / 状态" value="'+esc(udSearch)+'"></div>'+
@@ -2031,6 +2053,11 @@ function udPlanText(){
   ((p.rules||{}).ironRules||[]).forEach((x,i)=>out.push((i+1)+'. '+x));
   out.push('','【数值拉齐三步】');
   ((p.rules||{}).fixSteps||[]).forEach((x,i)=>out.push((i+1)+'. '+x));
+  const ca=udCreativeAdvice();
+  if(ca.length){
+    out.push('','【素材创意级 AI 策略建议（版位/定向/批次/落地页拆解）】');
+    ca.forEach((a,i)=>out.push((i+1)+'. ['+a.level+'] '+a.cat+' · '+a.title+'｜证据：'+a.evidence+'｜执行动作：'+a.action+(a.gap?'｜口径缺口：'+a.gap:'')));
+  }
   out.push('','口径红线：知识库§5.1保本投产比需扣货品成本/物流/佣金/让利/退款摊销，本表缺成本字段，不计算保本线，不臆造利润线。');
   return out.join('\n');
 }
@@ -2060,7 +2087,7 @@ function udPlanHtml(){
   }).join('');
   const methodHtml=(rules.scaleMethods||[]).map(x=>'<div class="ai-item"><div class="ai-head"><b>'+esc(x.name)+'</b></div><div class="ai-evidence"><b>适用</b>'+esc(x.when)+'</div><div class="ai-action"><b>操作</b>'+esc(x.how)+'</div></div>').join('');
   const ruleRows=(rules.threshold||[]).map(r=>'<tr><td>'+udPlanBadge(r.action)+'</td><td>'+esc(r.rule)+'</td><td>'+(cnt[r.action]||0)+' 条</td></tr>').join('');
-  return '<div class="card ai-card"><div class="card-head"><h2>腾讯UD推广计划分析与调整</h2><span class="hint">分析快照 · '+esc(m.range||'')+' · '+esc(m.source||'麦斯真实成交数据')+' · 不随顶部时间条变化</span><button type="button" class="btn sm" id="copyUdPlan">复制计划执行简报</button></div>'+
+  return '<div class="card ai-card"><div class="card-head"><h2>腾讯UD推广计划分析与调整</h2><span class="hint">分析快照 · '+esc(m.range||'')+' · '+esc(m.source||'麦斯真实成交数据')+' · 不随顶部时间条变化</span><button type="button" class="btn sm" id="copyUdPlan">复制计划与素材创意执行简报</button></div>'+
     '<div class="ai-hero">'+statHtml+'</div>'+
     '<div class="note">口径拉齐：'+esc(rc.note||'')+' 全盘消耗 ¥'+fmtW(rc.costMaiSi)+'、下单 '+fmt0(rc.orders)+'、成交 '+fmt0(rc.deals)+'、成交 ¥'+fmtW(rc.gmv)+'；真实成交ROI '+num(rc.realDealRoi).toFixed(2)+' / 下单ROI '+num(rc.realOrderRoi).toFixed(2)+'，而非后台回传ROI '+num(rc.adqRoi).toFixed(2)+'。</div>'+
     '<div class="hint">样本口径：'+esc(m.sample||'')+'，按真实成交ROI降序；样本合计消耗 ¥'+fmt0(t.cost)+'、成交 ¥'+fmt0(t.gmv)+'、ROI '+num(t.roi).toFixed(2)+'。</div></div>'+
@@ -2076,15 +2103,230 @@ function udPlanHtml(){
       '<h3>数值拉齐三步（治本）</h3><div class="hint">'+(rules.fixSteps||[]).map((x,i)=>(i+1)+'. '+esc(x)).join('<br>')+'</div></div>'+
     '<div class="card ai-card"><div class="card-head"><h2>计划分析结论与执行优先级</h2><span class="hint">P0 先止血 → P1 调结构 → P2 口径红线</span></div><div class="ai-list">'+adviceHtml+'</div></div>';
 }
+/* ===== 站外推广分析 · 素材创意级拆解与策略（腾讯UD 麦斯真实成交口径） ===== */
+let udCreativeSlot='';
+function udCreativeParse(name){
+  const s=String(name||'');
+  const slot=(s.match(/视频号\+公众号\+PCAD|视频号\+公众号|视频号\+小程序|多版位|仅视频号|公众号|视频号|智投/)||['其他版位'])[0];
+  const target=(s.match(/女25以上|不限25以上|女25-59|女1939|女不限|通投|不限/)||['未标注'])[0];
+  const m4=s.match(/(\d{4})素材\d?[-]?(\d{4})?/)||s.match(/(\d{4})-(\d{4})/)||s.match(/-(\d{4})$/);
+  const batch=m4?(m4[1]+(m4[2]?'-'+m4[2]:'')):'—';
+  const page=(s.match(/官页\+H5|官页|H5|落地页测试/)||['默认页'])[0];
+  const sku=(s.match(/蓬松防脱|免洗喷雾发膜|防脱洗发水/)||['主推防脱'])[0];
+  return {slot,target,batch,page,sku};
+}
+function udCreativeRows(){
+  const p=udPlanData(), rows=(p.rows||[]).map(r=>Object.assign({},r,udCreativeParse(r.name)));
+  return rows.sort((a,b)=>num(b.roi)-num(a.roi));
+}
+function udCreativeGroups(rows){
+  const g={};
+  rows.forEach(r=>{ if(r.batch&&r.batch!=='—') (g[r.batch]=g[r.batch]||[]).push(r); });
+  return Object.keys(g).map(k=>({batch:k,items:g[k].slice().sort((a,b)=>num(b.roi)-num(a.roi))}))
+    .filter(x=>x.items.length>=2&&num(x.items[0].roi)-num(x.items[x.items.length-1].roi)>=0.25)
+    .sort((a,b)=>(num(b.items[0].roi)-num(b.items[b.items.length-1].roi))-(num(a.items[0].roi)-num(a.items[a.items.length-1].roi)));
+}
+function udCreativeAdvice(){
+  const out=[], rows=udCreativeRows(), groups=udCreativeGroups(rows);
+  if(!rows.length) return out;
+  const brief=r=>'「'+r.name+'」消耗 ¥'+fmt0(r.cost)+'、成交 ¥'+fmt0(r.gmv)+'、真实成交ROI '+num(r.roi).toFixed(2)+'、下单ROI '+num(r.orderRoi).toFixed(2)+'、下单 '+fmt0(r.orders)+'、成交 '+fmt0(r.deals)+'（版位 '+r.slot+' / 定向 '+r.target+' / 素材批次 '+r.batch+' / 落地页 '+r.page+' / 规格 '+r.sku+'）';
+  // P0：关停或 ROI<1 素材，逐条点名（按消耗降序前 3）
+  const stop=rows.filter(r=>r.action==='关停'||num(r.roi)<1).sort((a,b)=>num(b.cost)-num(a.cost)).slice(0,3);
+  stop.forEach(r=>{
+    const reuse=groups.find(g=>g.items.some(x=>x.name===r.name)&&num(g.items[0].roi)>num(r.roi)+0.3);
+    out.push({level:'P0',cat:'素材止损',obj:r.name,
+      title:'素材关停 · '+r.name.slice(0,36)+'（ROI '+num(r.roi).toFixed(2)+'）',
+      evidence:brief(r)+'。'+(reuse?'同批次素材在「'+reuse.items[0].name+'」ROI '+num(reuse.items[0].roi).toFixed(2)+'，可直接迁移预算。':''),
+      basis:'麦斯真实成交口径（后端成交以麦斯为准，后台回传仅约 37% 下单）；知识库 §5.6 边际投产衰减即停止加预算、§8.3 每日核对消耗/产出/ROI。',
+      action:'暂停该素材计划，先核前 3 秒钩子、卖点表达与落地页一致性；'+(reuse?'预算迁至同素材高 ROI 版位「'+reuse.items[0].slot+'」并观察 T+2 真实成交 ROI；':'另开 ≥3 套新脚本/新素材小预算测，不一次大幅关停主力计划。'),
+      gap:'缺货品成本/物流/佣金/退款摊销，不计算保本投产比'});
+  });
+  // P1：同素材跨版位复用差异（真实素材级对照）
+  groups.slice(0,3).forEach(g=>{
+    const best=g.items[0], worst=g.items[g.items.length-1], diff=num(best.roi)-num(worst.roi);
+    out.push({level:'P1',cat:'素材跨版位复用',obj:g.batch,
+      title:'同素材「'+g.batch+'」跨版位 ROI 相差 '+diff.toFixed(2)+'：优选 '+best.slot,
+      evidence:g.items.map(x=>x.slot+'「'+x.name+'」消耗 ¥'+fmt0(x.cost)+'、真实成交ROI '+num(x.roi).toFixed(2)+'、下单ROI '+num(x.orderRoi).toFixed(2)).join('；')+'。',
+      basis:'同一素材在不同版位/定向的承接效率差异反映版位与人群匹配度，不靠盲目加预算解决；知识库 §5.5 分层诊断与 §5.6 预算阶梯。',
+      action:'优先把「'+worst.slot+'」该素材预算按 ≤20% 收缩，迁至「'+best.slot+'」对应计划并按 +30% 阶梯加量；保留低效版位小预算观察 1 个完整购买周期，验证是否需换定向或落地页。',
+      gap:''});
+  });
+  // P1：高效素材加量复制（逐条点名前 3）
+  rows.filter(r=>r.action==='加量'||r.action==='加量测试').slice(0,3).forEach(r=>{
+    out.push({level:'P1',cat:'素材加量复制',obj:r.name,
+      title:'素材加量 · '+r.name.slice(0,36)+'（ROI '+num(r.roi).toFixed(2)+'）',
+      evidence:brief(r)+'。',
+      basis:'麦斯真实成交口径；知识库 §5.6 基准→+30%→+30% 阶梯递增、单次不超过 +50%，边际投产衰减即停止加预算。',
+      action:'日预算阶梯 +30%（约 ¥'+fmt0(num(r.cost)*0.3)+'），同步复制该素材到相近定向/版位做小预算 A/B 测试；不同时改素材、出价与落地页，盯 T+1/T+2 真实成交 ROI 与主推规格库存。',
+      gap:''});
+  });
+  // P1：收缩素材做创意迭代（按消耗前 3）
+  rows.filter(r=>r.action==='收缩'&&num(r.cost)>=3000).sort((a,b)=>num(b.cost)-num(a.cost)).slice(0,3).forEach(r=>{
+    out.push({level:'P1',cat:'素材迭代',obj:r.name,
+      title:'素材迭代 · '+r.name.slice(0,36)+'（消耗 ¥'+fmt0(r.cost)+' / ROI '+num(r.roi).toFixed(2)+'）',
+      evidence:brief(r)+'。',
+      basis:'知识库 §5.5 点击层弱先换主图/素材、支付层弱先修价格/评价/优惠门槛；§5.6 单次调整不超过 −20%。',
+      action:'预算先收缩 20%（约 ¥'+fmt0(num(r.cost)*0.2)+'）而非直接关停；按该素材的版位「'+r.slot+'」与定向「'+r.target+'」换前 3 秒钩子/场景演示/优惠表达，落地页「'+r.page+'」同步核价格与评价顾虑，观察 T+2 真实成交 ROI 再决定恢复或停投。',
+      gap:''});
+  });
+  // P2：版位 × 定向素材结构汇总
+  const stat=(field)=>{
+    const m={}; rows.forEach(r=>{const a=m[r[field]]=m[r[field]]||{c:0,g:0,n:0};a.c+=num(r.cost);a.g+=num(r.gmv);a.n++;});
+    return Object.keys(m).map(k=>({k,cost:m[k].c,gmv:m[k].g,roi:m[k].c?m[k].g/m[k].c:0,n:m[k].n})).sort((a,b)=>b.roi-a.roi);
+  };
+  const slots=stat('slot'), targets=stat('target');
+  const topSlot=slots[0], botSlot=slots[slots.length-1], topT=targets[0], botT=targets[targets.length-1];
+  out.push({level:'P2',cat:'素材结构方向',
+    title:'版位与定向素材效率：优选 '+topSlot.k+'（ROI '+topSlot.roi.toFixed(2)+'）/ '+topT.k+'（ROI '+topT.roi.toFixed(2)+'）',
+    evidence:'版位：'+slots.map(x=>x.k+' '+x.n+'条 ¥'+fmt0(x.cost)+' ROI '+x.roi.toFixed(2)).join('；')+'。定向：'+targets.map(x=>x.k+' '+x.n+'条 ¥'+fmt0(x.cost)+' ROI '+x.roi.toFixed(2)).join('；')+'。',
+    basis:'站外效果口径按麦斯真实成交归因；不同版位/定向承接不同人群，素材创意需按版位与定向分别迭代，不做跨版位 ROI 简单排名。',
+    action:'新素材优先在「'+topSlot.k+' × '+topT.k+'」组合小预算测；低效组合「'+botSlot.k+' × '+botT.k+'」先换素材表达与落地页，连续 2 天 ROI 不改善再收缩；按素材批次沉淀高 ROI 脚本模板。',
+    gap:'信息流 CTR 不套搜索 CTR 参考线；缺成本字段不计算保本投产比'});
+  out.push({level:'P2',cat:'口径红线',
+    title:'素材效果以麦斯真实成交为唯一归因，不臆造保本投产比',
+    evidence:'腾讯广告后台回传仅约 37% 下单、42% 成交；样本为消耗≥1000 元且转化≥5 的有效广告，覆盖 40 条，不代表账户全部素材。',
+    basis:'知识库 §5.1 保本投产比 = 1 ÷ 可支配推广费率（需扣货品成本、物流、佣金、让利、退款摊销）；§8.3 每日核对消耗/产出/ROI。',
+    action:'素材加减量一律按麦斯真实成交 ROI 与下单 ROI 判断，不用后台回传 ROI；补齐成本与退款分摊后再设素材利润线。',
+    gap:'缺可支配推广费率/成本字段，禁止臆造保本投产比'});
+  return out.sort((a,b)=>({P0:0,P1:1,P2:2}[a.level]||9)-({P0:0,P1:1,P2:2}[b.level]||9));
+}
+function udCreativeTableHtml(rows){
+  return rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.slot)+'</td><td>'+esc(r.target)+'</td><td><b>'+esc(r.batch)+'</b></td><td>'+esc(r.page)+'</td><td>'+esc(r.sku)+'</td>'+
+    '<td>¥'+fmt0(r.cost)+'</td><td>¥'+fmt0(r.gmv)+'</td><td class="'+(r.roi>=2?'down':r.roi<1?'up':'')+'"><b>'+num(r.roi).toFixed(2)+'</b></td><td>'+num(r.orderRoi).toFixed(2)+'</td><td>'+udPlanBadge(r.action)+'</td></tr>').join('')||
+    '<tr><td colspan="11" class="muted" style="text-align:center">该版位无素材</td></tr>';
+}
+function udCreativeUpdateTable(){
+  const tb=$('#udCreativeBody');
+  if(tb) tb.innerHTML=udCreativeTableHtml(udCreativeRows().filter(r=>!udCreativeSlot||r.slot===udCreativeSlot));
+}
+function udCreativeFilter(v){ udCreativeSlot=v||''; udCreativeUpdateTable(); }
+function udCreativeHtml(){
+  const rows=udCreativeRows(), advice=udCreativeAdvice(), groups=udCreativeGroups(rows);
+  if(!advice.length) return '';
+  const items=advice.map(a=>'<div class="ai-item '+esc(a.level)+'"><div class="ai-head"><span class="ai-tag '+esc(a.level)+'">'+esc(a.level)+'</span>'+
+    '<span class="sop-cat">'+esc(a.cat)+'</span><b>'+esc(a.title)+'</b></div>'+
+    '<div class="ai-evidence"><b>证据</b>'+esc(a.evidence)+'</div>'+
+    '<div class="ai-basis"><b>判断依据</b>'+esc(a.basis)+'</div>'+
+    '<div class="ai-action"><b>执行动作</b>'+esc(a.action)+'</div>'+
+    (a.gap?'<div class="ai-src">口径缺口：'+esc(a.gap)+'</div>':'')+'</div>').join('');
+  const steps=advice.filter(a=>a.level==='P0'||a.level==='P1').map((a,i)=>
+    '<li><b>['+esc(a.level)+'] '+esc((a.obj||a.cat).slice(0,30))+' · '+esc(a.cat)+'</b>：'+esc(a.action)+'</li>').join('');
+  const reuseRows=groups.slice(0,6).map(g=>{
+    const best=g.items[0], worst=g.items[g.items.length-1];
+    const cell=x=>'<td>'+esc(x.slot)+' · '+esc(x.name.slice(0,26))+'<div class="muted" style="font-size:11px">¥'+fmt0(x.cost)+' / ROI '+num(x.roi).toFixed(2)+' / 下单ROI '+num(x.orderRoi).toFixed(2)+'</div></td>';
+    return '<tr><td><b>'+esc(g.batch)+'</b></td>'+cell(best)+cell(worst)+'<td><b>+'+(num(best.roi)-num(worst.roi)).toFixed(2)+'</b></td></tr>';
+  }).join('');
+  const slotOpts=Array.from(new Set(rows.map(r=>r.slot))).map(s=>'<option value="'+esc(s)+'"'+(udCreativeSlot===s?' selected':'')+'>'+esc(s)+'</option>').join('');
+  const detailRows=rows.filter(r=>!udCreativeSlot||r.slot===udCreativeSlot);
+  return '<div class="card"><div class="card-head"><h2>素材创意拆解明细（版位 × 定向 × 素材批次 × 落地页）</h2>'+
+    '<span class="hint">从 '+rows.length+' 条有效广告名称拆解创意要素 · 按真实成交ROI降序 · 麦斯真实成交口径</span>'+
+    '<select id="udCreativeSlotSel" class="input" onchange="udCreativeFilter(this.value)"><option value="">全部版位（'+rows.length+'）</option>'+slotOpts+'</select></div>'+
+    '<div class="table-wrap ud-scroll"><table><thead><tr><th>广告名称（素材）</th><th>版位</th><th>定向</th><th>素材批次</th><th>落地页</th><th>规格</th><th>消耗</th><th>成交</th><th>成交ROI</th><th>下单ROI</th><th>调整建议</th></tr></thead><tbody id="udCreativeBody">'+udCreativeTableHtml(detailRows)+'</tbody></table></div></div>'+
+    '<div class="card ai-card"><div class="card-head"><h2>素材创意级 AI 策略建议 · 腾讯UD</h2>'+
+    '<span class="hint">基于 '+rows.length+' 条有效广告素材名称拆解版位/定向/批次/落地页 · 共 '+advice.length+' 条 · 麦斯真实成交口径</span></div>'+
+    (reuseRows?'<div class="table-wrap ud-scroll"><table><thead><tr><th>素材批次</th><th>最优版位 / 广告</th><th>其余版位 / 广告</th><th>ROI差</th></tr></thead><tbody>'+reuseRows+'</tbody></table></div>':'')+
+    '<div class="ai-list">'+items+'</div>'+
+    (steps?'<div class="note" style="margin-top:12px"><b>素材创意具体行动方向（按优先级执行）</b><ol style="margin:6px 0 0;padding-left:22px">'+steps+'</ol></div>':'')+'</div>';
+}
 function renderUD(){
   const doc=udDoc();
   udText=doc.text;
-  $('#page-ud').innerHTML=doc.html+udPlanHtml();
+  $('#page-ud').innerHTML=doc.html+udPlanHtml()+udCreativeHtml();
   udUpdateProducts();
 }
-/* ===== 站内推广分析板块：金山「营销场景报表.xlsx」+ 天猫运营SOP知识库策略（跟随顶部时间条按日/周/月联动） ===== */
+/* ===== 站内推广分析板块：天猫万相台（阿里妈妈推广）六维报表 + 天猫运营SOP知识库策略（跟随顶部时间条按日/周/月联动） ===== */
 function promoData(){ return D.promo||{}; }
 const PROMO_REF={'关键词推广':'50–70%','人群推广':'10–20%','货品全站推广':'20–40%','超级短视频':'弹性配置'};
+/* 万相台 AI 提供的同行同层级近 7 天参考基准（美发护发/假发 > 头发清洁，2026-12-18~12-24），仅作参照线，不作绝对门槛 */
+const PROMO_BENCH={
+  meta:{source:'万相台 AI · 同行同层级均值',category:'美发护发/假发 > 头发清洁',window:'2026-12-18 ~ 2026-12-24（近 7 天）',
+    rule:'平台无固定数值门槛；用「自身毛利盈亏线 → 同行同层级均值 → 自身历史环比」三层参照，按展现→点击→加购→成交漏斗逐层定位，不做跨场景横向排名',
+    layers:[
+      '第一层 盈亏线：自身毛利与目标 ROI，硬性标准，ROI 至少覆盖毛利才算不亏（本表缺成本字段，不臆造保本投产比）',
+      '第二层 同行同层级：同行业、同竞争层级商家均值（头发清洁类目近 7 天），判断比同层次好还是差，不是全行业平均或头部商家',
+      '第三层 自身历史：同计划、同宝贝的周环比、月环比，排除大促与季节因素，判断在变好还是变差'
+    ]},
+  scenes:{
+    '关键词推广':{ctr:0.055,cvr:0.0875,cpc:2.54,cartCost:17.29,roi:[2.5,3.0],focus:'ROI、PPC、CTR',
+      logic:'PPC 高于市场均价说明质量分或出价结构有优化空间；CTR 低优先看创意与词的相关性'},
+    '人群推广':{ctr:0.0238,cvr:0.029,cpc:1.15,cartCost:15.66,roi:[2.0,2.5],focus:'ROI、加购成本、CVR',
+      logic:'人群推广按展现竞价，先看拿量成本是否合理，再看人群转化是否匹配'},
+    '超级短视频':{ctr:0.0365,cvr:0.0561,cpc:1.53,cartCost:16.08,roi:[2.5,3.0],focus:'有效观看成本、点击率、收加成本',
+      logic:'视频场景先看内容吸引力（前 3 秒），再看进店与收加承接'}
+  },
+  entries:[
+    '关键词市场均价 / 点击指数 / 展现指数：洞察 → 关键词洞察 → 流量解析（可对比店铺整体、对比指定单元）',
+    '行业趋势与竞争解析：洞察 → 关键词洞察 → 行业趋势、竞争解析',
+    '行业转化率：关键词推广 → 计划 → 单元 → 竞争解析',
+    '行业解析（流量趋势、高 CTR 机会）：洞察 → 行业解析'
+  ],
+  notes:[
+    '盈亏线为硬性标准：用自身毛利率倒推最低可接受 ROI；本表缺成本字段，不臆造保本投产比',
+    '同行同层级指同行业、同竞争层级商家均值，不是全行业平均或头部商家',
+    '流量解析市场均价为实际扣费均值（含各项溢价）且为历史数据非实时；所选类目不同数据会有差异',
+    '无界报表与洞察页不直接提供行业转化率、行业收藏加购率、行业点击率汇总值，需从竞争解析入口查看',
+    '同行量级字段多为指数化展示不能当绝对值，ROI 仅提供区间而非精确值；不同目标场景不共用同一 ROI 横向比较'
+  ]
+};
+function promoBench(sceneName){
+  if(PROMO_BENCH.scenes[sceneName]) return PROMO_BENCH.scenes[sceneName];
+  if(sceneName==='短视频'||sceneName==='短视频推广') return PROMO_BENCH.scenes['超级短视频'];
+  return null;
+}
+function promoBenchDev(actual,base,higherBetter){
+  if(actual==null||base==null||!num(base)) return {txt:'—',bad:false,delta:null};
+  const delta=num(actual)-num(base), pctv=delta/num(base);
+  const good=higherBetter?delta>=0:delta<=0;
+  return {txt:(delta>=0?'+':'')+pct(pctv),bad:!good,delta,pctv};
+}
+function promoBenchStatus(actual,base,higherBetter){
+  if(actual==null||base==null) return {label:'无基准',cls:''};
+  if(higherBetter){
+    const lo=Array.isArray(base)?base[0]:base, hi=Array.isArray(base)?base[1]:null;
+    if(hi!=null&&num(actual)>=lo&&num(actual)<=hi) return {label:'同行区间内',cls:'ok'};
+    return {label:num(actual)>=lo?'优于同行':'低于同行',cls:num(actual)>=lo?'ok':'bad'};
+  }
+  return {label:num(actual)<=num(base)?'优于/不高于同行':'高于同行',cls:num(actual)<=num(base)?'ok':'bad'};
+}
+function promoBenchHtml(per){
+  const {scenes,label,dates}=per;
+  const rows=scenes.filter(s=>promoBench(s.name)&&num(s.cost)>=1).map(s=>{
+    const b=promoBench(s.name);
+    const ctrD=promoBenchDev(s.ctr,b.ctr,true), cvrD=promoBenchDev(s.cvr,b.cvr,true);
+    const cpcD=promoBenchDev(s.cpc,b.cpc,false), cartD=promoBenchDev(s.cartCost,b.cartCost,false);
+    const roiSt=promoBenchStatus(s.roi,b.roi,true), roiTxt=b.roi[0].toFixed(1)+'~'+b.roi[1].toFixed(1);
+    const cells=[
+      ['点击率',pct(s.ctr),'同行 '+pct(b.ctr),ctrD.bad,'低 '+pct(Math.abs(ctrD.pctv||0))],
+      ['点击转化率',pct(s.cvr),'同行 '+pct(b.cvr),cvrD.bad,'低 '+pct(Math.abs(cvrD.pctv||0))],
+      ['CPC','¥'+num(s.cpc).toFixed(2),'市场均价 ¥'+num(b.cpc).toFixed(2),cpcD.bad,'高 '+pct(Math.abs(cpcD.pctv||0))],
+      ['加购成本','¥'+num(s.cartCost).toFixed(2),'同行 ¥'+num(b.cartCost).toFixed(2),cartD.bad,'高 '+pct(Math.abs(cartD.pctv||0))],
+      ['账面ROI',num(s.roi)?num(s.roi).toFixed(2):'—','同行区间 '+roiTxt,roiSt.cls==='bad',roiSt.label]
+    ];
+    const worst=cells.filter(c=>c[3]).sort((a,b)=>parseFloat(b[4].replace(/[^0-9.]/g,''))-parseFloat(a[4].replace(/[^0-9.]/g,'')))[0];
+    return '<tr><td><b>'+esc(s.name)+'</b></td><td>'+esc(b.focus)+'</td>'+
+      cells.map(c=>'<td>'+esc(c[1])+'<div class="muted" style="font-size:11px">'+esc(c[2])+(c[3]?' · <b>'+esc(c[4])+'</b>':'')+'</div></td>').join('')+
+      '<td>'+(worst?'<span class="pill amber">'+esc(worst[0])+'偏离最多</span>':'<span class="pill">各项达标</span>')+'</td></tr>';
+  }).join('');
+  const layers=PROMO_BENCH.meta.layers.map((x,i)=>'<li>'+(i+1)+'. '+esc(x)+'</li>').join('');
+  const notes=PROMO_BENCH.notes.map(x=>'<li>'+esc(x)+'</li>').join('');
+  const entries=PROMO_BENCH.entries.map(x=>'<li>'+esc(x)+'</li>').join('');
+  const warn=(dates&&dates.length<7)?'<div class="note" style="margin-top:10px"><b>时间窗提示</b>：当前所选为 '+esc(label)+'（'+fmt0(dates.length)+' 天），同行基准是近 7 天均值（'+esc(PROMO_BENCH.meta.window)+'），短周期对照会放大波动；建议切到「周」或「月」做三层对照。</div>':'';
+  const map=['点击率 CTR：看板「点击率」= SOP「点击率」= 点击量 ÷ 展现量 = 源表「点击率」列（小数转百分比）',
+    '点击转化率 CVR：看板「点击转化率」= SOP「点击转化率」= 总成交笔数 ÷ 点击量 = 源表「点击转化率」列',
+    '点击单价：看板「CPC」= SOP「平均点击花费（PPC）」= 花费 ÷ 点击量 = 源表「平均点击花费」列',
+    '账面 ROI：总成交金额 ÷ 花费 = 源表「投入产出比」，含直接与间接成交、不剔除退款，与 SOP 一致（缺成本字段，不臆造保本投产比）',
+    '加购成本：花费 ÷ 总购物车数，与 SOP 同行「加购成本」同口径；同行基准为「场景级」均值，六维对象级证据中的同行参照为所属场景参照线，非对象级精确基准'
+  ].map(x=>'<li>'+esc(x)+'</li>').join('');
+  return '<div class="card"><div class="card-head"><h2>同行同层级基准对照 · 三层判断标准 · '+esc(label)+'</h2>'+
+    '<span class="hint">'+esc(PROMO_BENCH.meta.source)+' · '+esc(PROMO_BENCH.meta.category)+' · '+esc(PROMO_BENCH.meta.window)+' · 参照线非绝对门槛</span></div>'+
+    '<div class="table-wrap promo-scroll"><table><thead><tr><th>场景</th><th>第一优先看</th><th>点击率</th><th>点击转化率</th><th>CPC / 市场均价</th><th>加购成本</th><th>账面ROI / 同行区间</th><th>偏离定位</th></tr></thead><tbody>'+
+    (rows||'<tr><td colspan="8" class="muted" style="text-align:center">所选周期无有效消耗场景</td></tr>')+'</tbody></table></div>'+
+    warn+
+    '<div class="note" style="margin-top:12px"><b>字段口径对应（与源表逐行核对 0 偏差）</b><ul style="margin:6px 0 0;padding-left:22px">'+map+'</ul>'+
+    '<b style="display:block;margin-top:10px">三层判断参照（按优先级）</b><ol style="margin:6px 0 0;padding-left:22px">'+layers+'</ol>'+
+    '<b style="display:block;margin-top:10px">同行与市场基准入口</b><ul style="margin:6px 0 0;padding-left:22px">'+entries+'</ul>'+
+    '<b style="display:block;margin-top:10px">口径注意</b><ul style="margin:6px 0 0;padding-left:22px">'+notes+'</ul></div></div>';
+}
 const PROMO_SUM_KEYS=['cost','gmv','clicks','imp','carts','buyers','newBuyers','orders','placed','directGmv','indirectGmv','visits'];
 function promoAgg(rows){
   const o={}; PROMO_SUM_KEYS.forEach(k=>o[k]=0);
@@ -2130,68 +2372,87 @@ function promoPeriod(){
 }
 const promoMoney=n=>'¥'+fmt0(n);
 function promoAdvice(per){
+  /* 按万相台 AI 最终 SOP 重建：三层判断参照（自身毛利盈亏线 → 同行同层级均值 → 自身历史环比）
+     + 三场景第一优先指标 + 漏斗逐层定位 + 预算阶梯 + 口径红线；不同目标场景不横向比较 ROI */
   const {p,dates,byDate,sm,scenes,psm,prevScenes,granName,label}=per;
   const advice=[], byName={}; scenes.forEach(s=>byName[s.name]=s);
-  const kw=byName['关键词推广'], crowd=byName['人群推广'], allsite=byName['货品全站推广'], video=byName['超级短视频'];
   const signPct=v=>(v==null?'—':(num(v)>=0?'+':'')+pct(v));
   const chg=(a,b)=>num(b)?((num(a)-num(b))/num(b)):null;
   const roiOf=x=>num(x.cost)>=1?num(x.roi).toFixed(2):'—';
-  // 预算占比
+  const GAP_COST='源表缺货品成本/物流/佣金/让利/退款摊销，第一层盈亏线无法精算，不臆造保本投产比';
+  const PRIORITY={
+    '关键词推广':{first:'ROI / PPC / CTR',check:(s,b)=>{
+      const ctrD=promoBenchDev(s.ctr,b.ctr,true), cvrD=promoBenchDev(s.cvr,b.cvr,true), cpcD=promoBenchDev(s.cpc,b.cpc,false);
+      return {bad:ctrD.bad||cpcD.bad||cvrD.bad,ctrD,cvrD,cpcD};
+    },act:'先按「直通车关键词」板块清理高访客零成交与否定词、补半标题长尾词；点击率低于同行先换主图/收窄匹配（广泛→短语/精确），PPC 高于市场均价 ¥'+promoBench('关键词推广').cpc.toFixed(2)+' 先查质量分与出价结构，不靠抬价硬推；单次预算调整不超过 ±30% 并观察 1 个完整购买周期。'},
+    '人群推广':{first:'ROI / 加购成本 / CVR',check:(s,b)=>{
+      const ctrD=promoBenchDev(s.ctr,b.ctr,true), cvrD=promoBenchDev(s.cvr,b.cvr,true), cartD=promoBenchDev(s.cartCost,b.cartCost,false);
+      return {bad:cvrD.bad||cartD.bad,ctrD,cvrD,cartD};
+    },act:'按展现竞价先看拿量成本再看人群转化：加购成本高于同行 ¥'+promoBench('人群推广').cartCost.toFixed(2)+' 先核人群精度与过滤条件、拆出高转化子人群单独跑，降溢价 10%~20%；拉新与竞品收割分计划核算新客占比，不单独用账面 ROI 放量。'},
+    '超级短视频':{first:'有效观看成本 / 点击率 / 收加成本',check:(s,b)=>{
+      const ctrD=promoBenchDev(s.ctr,b.ctr,true), cvrD=promoBenchDev(s.cvr,b.cvr,true), cartD=promoBenchDev(s.cartCost,b.cartCost,false);
+      return {bad:ctrD.bad||cvrD.bad,ctrD,cvrD,cartD};
+    },act:'先看内容前 3 秒吸引力，再看进店与收加承接：点击率低于同行先优化前 3 秒钩子/封面/脚本，收加成本高于同行先核卖点与挂车商品一致性；保留 ROI 达标且能放量的视频，删低效视频另开新计划测试，不挤占搜索预算。'}
+  };
+  // 1. 三层判断参照逐场景体检（第二层同行同层级 + 第三层自身历史 + 第一层盈亏线缺口）
+  Object.keys(PRIORITY).forEach(name=>{
+    const s=byName[name], b=promoBench(name), cfg=PRIORITY[name];
+    if(!s||!b||num(s.cost)<1) return;
+    const prev=prevScenes[name]||{}, c=cfg.check(s,b);
+    const roiChg=chg(s.roi,prev.roi), ctrChg=chg(s.ctr,prev.ctr), cartChg=chg(s.cartCost,prev.cartCost);
+    const roiSt=promoBenchStatus(s.roi,b.roi,true);
+    const dev=[];
+    if(c.ctrD) dev.push('点击率 '+pct(s.ctr)+' vs 同行 '+pct(b.ctr)+'（'+c.ctrD.txt+'）');
+    if(c.cvrD) dev.push('点击转化率 '+pct(s.cvr)+' vs 同行 '+pct(b.cvr)+'（'+c.cvrD.txt+'）');
+    if(c.cpcD) dev.push('CPC ¥'+num(s.cpc).toFixed(2)+' vs 市场均价 ¥'+num(b.cpc).toFixed(2)+'（'+c.cpcD.txt+'）');
+    if(c.cartD) dev.push('加购成本 ¥'+num(s.cartCost).toFixed(2)+' vs 同行 ¥'+num(b.cartCost).toFixed(2)+'（'+c.cartD.txt+'）');
+    dev.push('账面ROI '+roiOf(s)+' vs 同行区间 '+b.roi[0].toFixed(1)+'~'+b.roi[1].toFixed(1)+'（'+roiSt.label+'）');
+    advice.push({level:c.bad?'P0':'P1',cat:'三层对照 · '+name,
+      title:name+'三层体检（第一优先 '+cfg.first+'）：'+(c.bad?'存在同层级偏离，先修短板':'同层级与自身环比基本健康'),
+      evidence:label+' 花费 '+promoMoney(s.cost)+'、成交 '+promoMoney(s.gmv)+'；第二层同行同层级（'+PROMO_BENCH.meta.category+' '+PROMO_BENCH.meta.window+'）：'+dev.join('；')+'；第三层自身环比（较前'+granName+'）：ROI '+signPct(roiChg)+'、点击率 '+signPct(ctrChg)+'、加购成本 '+signPct(cartChg)+'。',
+      basis:'万相台 AI 三层判断参照（第一层自身毛利盈亏线为硬性标准、第二层同行同层级均值、第三层自身历史环比，三层都过才算健康）；'+name+'第一优先看 '+cfg.first+'；'+b.logic+'；不同目标场景不共用同一 ROI 横向比较。',
+      action:cfg.act,gap:GAP_COST});
+  });
+  // 2. 漏斗逐层定位：展现 → 点击 → 加购 → 成交，按同层级偏离挑掉得最多的一层
+  const layers=[], bn=promoBench('关键词推广'), bc=promoBench('人群推广'), bv=promoBench('超级短视频');
+  const kw=byName['关键词推广'], crowd=byName['人群推广'], video=byName['超级短视频'];
+  if(kw&&bn&&num(kw.cost)>=1){
+    const dCtr=promoBenchDev(kw.ctr,bn.ctr,true), dCvr=promoBenchDev(kw.cvr,bn.cvr,true);
+    if(dCtr.bad) layers.push({t:'点击层',who:'关键词推广',v:Math.abs(dCtr.pctv||0),msg:'点击率 '+pct(kw.ctr)+' 低于同行 '+pct(bn.ctr)+'（'+dCtr.txt+'）',fix:'先换主图/删弱相关词，不急降价（§5.5）'});
+    if(dCvr.bad) layers.push({t:'成交层',who:'关键词推广',v:Math.abs(dCvr.pctv||0),msg:'点击转化率 '+pct(kw.cvr)+' 低于同行 '+pct(bn.cvr)+'（'+dCvr.txt+'）',fix:'先修价格/评价/优惠门槛与人群过滤（§5.5、§5.2）'});
+  }
+  if(crowd&&bc&&num(crowd.cost)>=1){
+    const dCtr=promoBenchDev(crowd.ctr,bc.ctr,true), dCvr=promoBenchDev(crowd.cvr,bc.cvr,true), dCart=promoBenchDev(crowd.cartCost,bc.cartCost,false);
+    if(dCtr.bad) layers.push({t:'点击层',who:'人群推广',v:Math.abs(dCtr.pctv||0),msg:'点击率 '+pct(crowd.ctr)+' 低于同行 '+pct(bc.ctr)+'（'+dCtr.txt+'）',fix:'先核人群精度与素材相关性（§5.5）'});
+    if(dCart.bad) layers.push({t:'加购层',who:'人群推广',v:Math.abs(dCart.pctv||0),msg:'加购成本 ¥'+num(crowd.cartCost).toFixed(2)+' 高于同行 ¥'+num(bc.cartCost).toFixed(2)+'（'+dCart.txt+'）',fix:'先拆高转化子人群并降溢价，不靠抬价硬推（§5.3）'});
+    if(dCvr.bad) layers.push({t:'成交层',who:'人群推广',v:Math.abs(dCvr.pctv||0),msg:'点击转化率 '+pct(crowd.cvr)+' 低于同行 '+pct(bc.cvr)+'（'+dCvr.txt+'）',fix:'先修价格/评价/优惠门槛（§5.5）'});
+  }
+  if(video&&bv&&num(video.cost)>=1){
+    const dCtr=promoBenchDev(video.ctr,bv.ctr,true), dCart=promoBenchDev(video.cartCost,bv.cartCost,false);
+    if(dCtr.bad) layers.push({t:'点击层',who:'超级短视频',v:Math.abs(dCtr.pctv||0),msg:'点击率 '+pct(video.ctr)+' 低于同行 '+pct(bv.ctr)+'（'+dCtr.txt+'）',fix:'先优化前 3 秒钩子与封面标题（§7）'});
+    if(dCart.bad) layers.push({t:'加购层',who:'超级短视频',v:Math.abs(dCart.pctv||0),msg:'加购成本 ¥'+num(video.cartCost).toFixed(2)+' 高于同行 ¥'+num(bv.cartCost).toFixed(2)+'（'+dCart.txt+'）',fix:'先核视频卖点与挂车商品/价格一致性（§5.5）'});
+  }
+  if(sm.cartRate!=null&&sm.cvr!=null&&sm.cartRate>0.12&&sm.cvr<sm.cartRate*0.5)
+    layers.push({t:'成交层',who:'全盘承接',v:1.2,msg:'加购率 '+pct(sm.cartRate)+' 显著强于点击转化率 '+pct(sm.cvr)+'（加购强于支付）',fix:'先修价格/评价/优惠门槛与客服（§5.5、§5.2）'});
+  layers.sort((a,b)=>b.v-a.v);
+  const worst=layers[0];
+  advice.push({level:worst?'P0':'P1',cat:'漏斗分层诊断',
+    title:label+' 漏斗逐层诊断（对照同行同层级基准）：'+(worst?'掉得最多的是'+worst.t+' · '+worst.who:'各层未见明显短板'),
+    evidence:'展现 '+fmt0(sm.imp)+' → 点击 '+fmt0(sm.clicks)+'（CTR '+pct(sm.ctr)+'）→ 加购 '+fmt0(sm.carts)+'（加购率 '+pct(sm.cartRate)+'）→ 成交笔数 '+fmt0(sm.orders)+'（点击转化率 '+pct(sm.cvr)+'）→ 成交人数 '+fmt0(sm.buyers)+'；'+(worst?'偏离最大：'+worst.who+' '+worst.msg+'（偏离 '+pct(worst.v)+'）。':'三层对照均未见显著负偏离。'),
+    basis:'万相台 AI 落地做法：按「展现 → 点击 → 加购 → 成交」漏斗逐层看哪一层掉得最多，回到对应 SOP 处理，不做跨层猜测；知识库 §5.5 五层漏斗诊断、§5.2 承接能力自检七项。',
+    action:worst?'优先处理 '+worst.t+'（'+worst.who+'）：'+worst.fix+(layers.length>1?'；其次关注 '+layers.slice(1,3).map(x=>x.t+'·'+x.who+'：'+x.fix).join('；'):''):'维持当前承接与素材，按阶段微调预算结构与长尾词覆盖。',gap:''});
+  // 3. 预算结构与阶梯（知识库 §5.3 / §5.6）
   const ref={'关键词推广':[0.50,0.70],'人群推广':[0.10,0.20],'货品全站推广':[0.20,0.40]};
   const parts=Object.keys(ref).map(k=>{
     const s=byName[k], sh=(s&&s.costShare)||0;
     return k+' '+pct(sh)+'（'+(sh>=ref[k][0]&&sh<=ref[k][1]?'达标':sh<ref[k][0]?'偏低':'偏高')+'，参考 '+Math.round(ref[k][0]*100)+'–'+Math.round(ref[k][1]*100)+'%）';
   });
   advice.push({level:'P1',cat:'预算结构',
-    title:label+' 站内推广预算占比核对（§5.3 四大工具分工）',
+    title:label+' 预算结构核对（§5.3 四大工具分工）',
     evidence:label+' 花费 '+promoMoney(sm.cost)+'、成交 '+promoMoney(sm.gmv)+'、账面 ROI '+roiOf(sm)+'；'+parts.join('；')+'。',
-    basis:'知识库 §5.3：关键词推广 50–70%、人群推广 10–20%、全站推广 20–40%、超级短视频弹性配置；预算紧张宁可砍人群推广也要保住关键词推广。',
-    action:'按当前阶段校准预算结构；冷启动/基础销量期以关键词推广为主，放量期再把验证过的卖点切入全站推广，单次调整不超过 +30% 并观察一个完整购买周期。',gap:''});
-  // 关键词推广变化
-  if(kw&&num(kw.cost)>0){
-    const roiChg=chg(kw.roi,(prevScenes['关键词推广']||{}).roi), cpcChg=chg(kw.cpc,(prevScenes['关键词推广']||{}).cpc);
-    const bad=(roiChg!=null&&roiChg<=-0.10)||(cpcChg!=null&&cpcChg>=0.10);
-    advice.push({level:bad?'P0':'P1',cat:'关键词推广',
-      title:bad?'关键词推广投产下滑 / 点击成本抬升，先查承接与词包':'关键词推广效率稳定，维持搜索位并持续扩长尾词',
-      evidence:label+' 关键词推广花费 '+promoMoney(kw.cost)+'、成交 '+promoMoney(kw.gmv)+'、ROI '+roiOf(kw)+'（较前'+granName+' '+signPct(roiChg)+'）、CPC ¥'+num(kw.cpc).toFixed(2)+'（'+signPct(cpcChg)+'）、点击率 '+pct(kw.ctr)+'、加购率 '+pct(kw.cartRate)+'。',
-      basis:'知识库 §5.4 实际扣费=下一名出价×质量分比+0.01；§5.5 点击层有展现点击率低先换主图/删弱相关词，不急降价；§8.3 每日核对消耗/产出/ROI，调整往品类词方向走。',
-      action:'用「直通车关键词」板块清理高访客零成交与否定词，按四层词库补半标题长尾词；点击率不达标先测图，质量分<6 的词不靠抬价硬推。',gap:''});
-  }
-  // 人群推广
-  if(crowd&&num(crowd.cost)>0){
-    advice.push({level:'P1',cat:'人群推广',
-      title:'人群推广按加购成本与人群精度复核，不单独用账面 ROI 放量',
-      evidence:label+' 人群推广花费 '+promoMoney(crowd.cost)+'、成交 '+promoMoney(crowd.gmv)+'、ROI '+roiOf(crowd)+'、点击率 '+pct(crowd.ctr)+'、加购率 '+pct(crowd.cartRate)+'、加购成本 ¥'+num(crowd.cartCost).toFixed(2)+'、新客占比 '+pct(crowd.newBuyerRate)+'。',
-      basis:'知识库 §5.3 人群推广考核重心为加购成本、人群精度、召回率；§6 用新客 ROI 还原真实拉新效果；预算紧张宁可砍人群推广也要保住关键词推广。',
-      action:'若加购率高于关键词但 ROI 偏低，先修价格/评价/优惠门槛和人群过滤，不急加预算；拉新与竞品收割分计划核算新客占比。',gap:''});
-  }
-  // 全站推广
-  if(allsite&&num(allsite.cost)>0){
-    advice.push({level:'P1',cat:'全站推广',
-      title:'全站推广按三条红线与准入 6 项复核，预算只做阶梯递增',
-      evidence:label+' 货品全站推广花费 '+promoMoney(allsite.cost)+'、成交 '+promoMoney(allsite.gmv)+'、ROI '+roiOf(allsite)+'、点击率 '+pct(allsite.ctr)+'、加购率 '+pct(allsite.cartRate)+'、占比 '+pct(allsite.costShare)+'。',
-      basis:'知识库 §5.6 三条绝对红线（0销量低权重新品/无差异化通货/暴力烧钱）、准入 6 项、预算基准→+30%→+30%→单次≤+50%，边际投产衰减即停止加预算。',
-      action:'先核对准入 6 项与承接能力七项；每次调整后观察一个完整购买周期，出现投产跌破利润线/退款集中/主推规格缺货等止损信号先修承接，不加预算。',gap:''});
-  }
-  // 短视频
-  if(video&&num(video.cost)>0){
-    advice.push({level:'P2',cat:'内容营销',
-      title:'超级短视频作为弹性种草配置，看次日 ROI 与加购成本',
-      evidence:label+' 超级短视频花费 '+promoMoney(video.cost)+'、成交 '+promoMoney(video.gmv)+'、ROI '+roiOf(video)+'、点击率 '+pct(video.ctr)+'、加购率 '+pct(video.cartRate)+'、占比 '+pct(video.costShare)+'。',
-      basis:'知识库 §7：当日 ROI 有波段属正常，重点看次日 ROI；视频 3–5 日质量分仍不高基本放弃；小预算多计划搭账户，内容供给可日更但计划结构不要天天动。',
-      action:'保留 ROI 达标且能放量的视频，删低效视频另开新计划测试；与关键词推广分工，不挤占搜索预算。',gap:''});
-  }
-  // 五层漏斗
-  const weak=[];
-  if(kw&&kw.ctr!=null&&kw.ctr<0.05) weak.push('关键词推广点击率偏低（'+pct(kw.ctr)+'）：先换主图/删弱相关词，不急降价');
-  else if(crowd&&crowd.ctr!=null&&crowd.ctr<0.02) weak.push('人群推广点击率仅 '+pct(crowd.ctr)+'（高展现低点击结构拉低整体 CTR）：先核人群精度与素材相关性');
-  if(sm.cartRate!=null&&sm.cvr!=null&&sm.cartRate>0.12&&sm.cvr<sm.cartRate*0.5) weak.push('加购强于支付（加购率 '+pct(sm.cartRate)+' vs 点击转化率 '+pct(sm.cvr)+'）：先修价格/评价/优惠门槛');
-  advice.push({level:'P1',cat:'漏斗诊断',
-    title:label+' 五层漏斗诊断：'+(weak?'定位到承接与素材短板':'主链路基本通畅，继续做边际优化'),
-    evidence:'展现 '+fmt0(sm.imp)+' → 点击 '+fmt0(sm.clicks)+'（CTR '+pct(sm.ctr)+'）→ 加购 '+fmt0(sm.carts)+'（加购率 '+pct(sm.cartRate)+'）→ 成交笔数 '+fmt0(sm.orders)+'（点击转化率 '+pct(sm.cvr)+'）→ 成交人数 '+fmt0(sm.buyers)+'，引导访问量 '+fmt0(sm.visits)+'。'+(weak?'诊断：'+weak.join('；'):''),
-    basis:'知识库 §5.5 五层漏斗诊断与 §5.2 承接能力自检七项；优化顺序：承接能力→素材点击率→投产目标→人群过滤→预算放量。',
-    action:weak?'优先处理：'+weak.join('；'):'维持当前承接与素材，按阶段微调预算结构与长尾词覆盖。',gap:''});
-  // 单日跌幅预警（§8.1）
+    basis:'知识库 §5.3：关键词推广 50–70%、人群推广 10–20%、全站推广 20–40%、超级短视频弹性配置；预算紧张宁可砍人群推广也要保住关键词推广；§5.6 预算按基准→+30%→+30% 阶梯递增、单次≤+50%，边际投产衰减即停止加预算。',
+    action:'按当前阶段校准预算结构；冷启动/基础销量期以关键词推广为主，放量期再把验证过的卖点切入全站推广，单次调整不超过 +30% 并观察一个完整购买周期；不同目标场景（拉新 vs 成交）不共用同一 ROI 横向排名。',gap:''});
+  // 4. 单日跌幅预警（§8.1）
   if(granName==='日'&&dates.length===1){
     const d=dates[0], prevD=addDays(d,-1), pr=(p.daily||[]).find(x=>x.date===prevD);
     if(pr){
@@ -2203,19 +2464,233 @@ function promoAdvice(per){
         action:'当日先核对数据完整性与计划余额/审核状态，上报主管后再按「承接→素材→投产→人群→预算」顺序排查。',gap:''});
     }
   }
+  // 5. 口径红线（§5.1 + 万相台 AI 基准注意点）
   advice.push({level:'P2',cat:'口径与数据缺口',
-    title:'账面 ROI 不能直接当作利润线，保本投产比需补成本字段',
-    evidence:'本表提供花费、总成交金额、投入产出比及点击/加购/成交漏斗，但无货品成本、物流包装、平台佣金、优惠让利、售后退款摊销与固定费用分摊。',
-    basis:'知识库 §5.1 保本投产比 = 成交金额 ÷ 可支配推广费 = 1 ÷ 推广费率；可支配推广费需扣货品成本、物流包装、平台佣金与手续费、优惠让利、售后退款摊销、固定费用分摊（赠品小样必须计提）。',
-    action:'本板块仅按账面 ROI 与漏斗做效率归因，不计算保本投产比、不以账面 ROI 直接放量或止损；补齐成本与退款字段后再套 §5.1 利润线。',
-    gap:'缺可支配推广费率/成本字段，禁止臆造保本投产比'});
+    title:'三层参照仅作效率归因，账面 ROI 不等于利润线',
+    evidence:'本表提供花费、总成交金额（含直接与间接成交、不剔除退款）、投入产出比及点击/加购/成交漏斗；同行同层级 ROI 仅提供区间、量级字段为指数化展示、市场均价为历史实际扣费均值（含溢价）非实时；无界报表与洞察页不直接提供行业转化率/收加率/点击率汇总值，需从竞争解析入口查看。',
+    basis:'万相台 AI 三层判断标准（第一层盈亏线为硬性标准，用自身毛利率倒推最低可接受 ROI）；知识库 §5.1 保本投产比 = 成交金额 ÷ 可支配推广费 = 1 ÷ 推广费率，可支配推广费需扣货品成本、物流包装、平台佣金与手续费、优惠让利、售后退款摊销、固定费用分摊（赠品小样必须计提）。',
+    action:'每周固定做一次「自身环比 → 同层级均值 → 盈亏线」三层对照，三层都过才算健康；补齐成本与退款字段后再设真实利润线。',
+    gap:GAP_COST});
+  // 6. 本周执行清单（只汇总 P0/P1 具体动作）
+  const todo=advice.filter(a=>a.level==='P0'||a.level==='P1');
+  if(todo.length) advice.push({level:'P2',cat:'本周执行清单',
+    title:label+' 按优先级执行的 '+todo.length+' 条动作（P0 先修短板 → P1 调结构与放量）',
+    evidence:todo.map((a,i)=>(i+1)+'. ['+a.level+'] '+a.cat+'：'+a.title).join('；')+'。',
+    basis:'万相台 AI 落地做法：先算盈亏线 → 每周三层对照 → 按漏斗掉得最多的层回对应 SOP 处理；知识库 §5.6 单次调整不超过 ±30%~50%、§8.3 每日核对消耗/产出/ROI。',
+    action:todo.map((a,i)=>(i+1)+'. ['+a.level+'] '+a.cat+'：'+a.action).join(' '),gap:''});
   return advice;
 }
+
 function promoSceneRows(){
   const per=promoPeriod(), key=promoScene||'__total__';
   const list=key==='__total__'?per.dates.map(d=>Object.assign({date:d},per.byDate[d]||{})):
     (per.scenes.find(s=>s.name===key)||{}).curve||[];
   return list.slice().reverse();
+}
+const PROMO_DIM_LABELS={plans:'计划',keywords:'关键词',crowd:'人群',region:'地域',creatives:'创意',content:'内容'};
+function promoDimRows(dates,noSearch,dimKey){
+  const dim=(promoData().dims||{})[dimKey||promoDimTab]||{rows:[],byDate:{}};
+  let src=null;
+  if(dim.byDate&&dates&&dates.length){
+    const merged={};
+    dates.forEach(d=>(dim.byDate[d]||[]).forEach(r=>{
+      const k=r[0]+'\u0001'+r[1];
+      const a=merged[k]||(merged[k]=[r[0],r[1],0,0,0,0,0]);
+      for(let i=2;i<7;i++) a[i]+=num(r[i]);
+    }));
+    if(Object.keys(merged).length) src=Object.values(merged);
+  }
+  if(!src) src=dim.rows||[];
+  const q=noSearch?'':String(promoDimSearch||'').trim().toLowerCase();
+  if(q) src=src.filter(r=>String(r[0]||'').toLowerCase().includes(q)||String(r[1]||'').toLowerCase().includes(q));
+  return src.slice().sort((a,b)=>num(b[2])-num(a[2])).slice(0,30);
+}
+function promoDimBodyHtml(rows){
+  return rows.length?rows.map(r=>'<tr><td><b>'+esc(r[0])+'</b></td><td>'+esc(r[1]||'—')+'</td>'+
+    '<td>¥'+fmt0(r[2])+'</td><td>¥'+fmt0(r[3])+'</td><td><b>'+(num(r[2])>=1?num(r[3]/r[2]).toFixed(2):'—')+'</b></td>'+
+    '<td>'+pct(num(r[5])?num(r[4])/num(r[5]):null)+'</td>'+
+    '<td>'+pct(num(r[4])?num(r[6])/num(r[4]):null)+'</td>'+
+    '<td>'+fmt0(r[4])+'</td><td>'+fmt0(r[5])+'</td><td>'+fmt0(r[6])+'</td></tr>').join(''):
+    '<tr><td colspan="10" class="muted" style="text-align:center">没有匹配的'+esc(PROMO_DIM_LABELS[promoDimTab]||'')+'数据</td></tr>';
+}
+function promoDimUpdateTable(){
+  const body=$('#promoDimBody');
+  if(!body) return;
+  body.innerHTML=promoDimBodyHtml(promoDimRows(promoPeriod().dates));
+}
+function promoDimHtml(dates,label){
+  const dims=promoData().dims||{};
+  const tabs=Object.keys(PROMO_DIM_LABELS).map(k=>'<button type="button" class="btn sm'+(promoDimTab===k?' primary':'')+'" data-promo-dim="'+k+'">'+PROMO_DIM_LABELS[k]+'</button>').join(' ');
+  const hasByDate=!!(dims[promoDimTab]&&dims[promoDimTab].byDate&&Object.keys(dims[promoDimTab].byDate).length);
+  const rows=promoDimRows(dates);
+  return '<div class="card"><div class="card-head"><h2>天猫万相台多维拆解 · '+esc(PROMO_DIM_LABELS[promoDimTab]||'')+' · '+esc(label)+'</h2>'+
+    '<span class="hint">'+(hasByDate?'按顶部时间条所选日期/周/月汇总（非全周期累计）':'全周期 Top 榜单（静态快照）')+' · 按花费降序 · 点击率=点击÷展现、点击转化率=成交笔数÷点击 · 各维度不可跨表相加</span></div>'+
+    '<div class="kw-tools" style="margin:0 0 10px"><span>'+tabs+'</span><input type="search" id="promoDimSearch" class="input" placeholder="搜索'+esc(PROMO_DIM_LABELS[promoDimTab]||'')+'名称 / 场景" value="'+esc(promoDimSearch)+'" autocomplete="off"></div>'+
+    '<div class="table-wrap promo-scroll"><table><thead><tr><th>'+esc(PROMO_DIM_LABELS[promoDimTab]||'主体')+'名称</th><th>场景 / 类型</th><th>花费</th><th>成交金额</th><th>账面ROI</th><th>点击率</th><th>点击转化率</th><th>点击</th><th>展现</th><th>成交笔数</th></tr></thead><tbody id="promoDimBody">'+promoDimBodyHtml(rows)+'</tbody></table></div></div>';
+}
+const PROMO_DIM_PROFILE={
+  plans:{unit:'计划',minCost:20000,scaleCost:8000,lowRoi:2.4,highRoi:3.5,
+    stop:'先查该计划「词包/人群/素材/承接页」四要素，按预算 −20% 收缩并观察 T+2 成交 ROI；连续 2 天 ROI <2.0 再暂停并另开新计划承接',
+    scale:'仅对该计划按 +30% 阶梯加预算，不同时改出价、词包与素材；盯 T+1 真实成交 ROI、退款与主推规格库存',
+    ctr:'先排查该计划关联主图/创意与人群匹配度，换 ≥3 套差异化主图测点击率，点击率跑通前不加预算',
+    cvr:'核该计划落地页价格、评价顾虑、优惠门槛与客服响应，承接修好前不靠加预算硬推',
+    watch:'维持当前预算静置观察 1 个完整购买周期，T+2 若 ROI 回到 3.0 以上再进加量清单',
+    basis:'§5.3 四大工具分工、§5.6 预算阶梯 +30%、§8.3 每日核对消耗/产出/ROI'},
+  keywords:{unit:'词/词包',minCost:15000,scaleCost:8000,lowRoi:2.4,highRoi:3.5,
+    stop:'拆词性与搜索意图：弱相关/竞品大词降出价 10%~15% 或加否词，保留品牌词与高转化长尾词；补半标题长尾词另起小预算词包测试',
+    scale:'对该词/词包单独 +30% 加预算或小幅提价（≤10%），不与改匹配方式同时进行；盯 T+1 成交 ROI 与转化成本',
+    ctr:'核搜索意图相关性，收窄匹配方式（广泛→短语/精确），换更贴词的主图与标题卖点；点击率跑通前不加价',
+    cvr:'核该词落地承接的价格、评价、优惠门槛与规格库存；若引流词与商品卖点不符，优先换词不改落地页',
+    watch:'保留观察并按周记录转化稳定性，连续 3 天 ROI ≥3.5 再进加量清单',
+    basis:'§5.5 点击层弱删弱相关词、§5.6 预算阶梯、§8.3 每日核对'},
+  crowd:{unit:'人群包',minCost:15000,scaleCost:8000,lowRoi:2.4,highRoi:3.5,
+    stop:'核人群精度与过滤条件，拆出高转化子人群单独跑，对该人群降溢价 10%~20% 或移出主力计划，不靠抬价硬推',
+    scale:'对该人群按 +30% 阶梯提预算或溢价，同时核人群覆盖量与疲劳度；盯 T+1 成交 ROI、新客占比与退款',
+    ctr:'核人群标签与创意卖点是否错位，换更贴合该人群利益点的主图/素材，不急降价',
+    cvr:'核该人群承接页的价格带、评价顾虑与优惠门槛，必要时拆出独立落地页或专属券',
+    watch:'保留观察 1 个完整购买周期，核对新客占比与复购，达 3.5 后再加溢价',
+    basis:'§5.5 五层漏斗诊断、§5.6 预算阶梯、§6 新客 ROI 还原真实拉新效果'},
+  region:{unit:'省份',minCost:15000,scaleCost:8000,lowRoi:2.4,highRoi:3.5,
+    stop:'核该省物流时效、运费与地域溢价设置，先降地域溢价 10%~20% 或收缩地域包，不盲目放量',
+    scale:'对该省按 +30% 阶梯加预算或适度提地域溢价，先确认仓配时效与库存；盯 T+1 成交 ROI 与退款率',
+    ctr:'核该省消费偏好与主图卖点匹配，换更贴地域诉求的素材；点击率跑通前不加溢价',
+    cvr:'核该省包邮门槛、物流时效承诺与评价顾虑，承接修好前不靠加预算硬推',
+    watch:'维持地域溢价观察，结合大促与仓配时效按周复评，不因单日波动频繁开关地域',
+    basis:'§5.5 承接层诊断、§5.6 预算阶梯、§8.3 每日核对'},
+  creatives:{unit:'创意',minCost:10000,scaleCost:6000,lowRoi:2.4,highRoi:3.5,
+    stop:'先核该创意点击率与转化率短板：点击弱换主图/文案，转化弱核卖点与承接；低效创意暂停并另开 ≥3 套新素材测试',
+    scale:'对该创意按 +30% 阶梯加预算，同时备 2 套新素材防疲劳衰减；盯 T+1 点击率、成交 ROI 与素材疲劳曲线',
+    ctr:'换主图构图、利益点文案与卖点排序做 A/B 测，保留点击率提升 ≥15% 的版本，点击率跑通前不加预算',
+    cvr:'主图承诺与详情页/价格不一致时先统一卖点，核评价顾虑与优惠门槛；承接修好前不换更多流量',
+    watch:'保留在测素材池观察，按点击率与转化成本周淘汰后 20%，不一次大幅关停',
+    basis:'§5.5 点击层弱先换主图、§5.6 边际投产衰减即停止加预算'},
+  content:{unit:'内容主体',minCost:5000,scaleCost:3000,lowRoi:2.4,highRoi:3.5,
+    stop:'删低效视频或停投该内容主体，另开新脚本/新挂车组合测试；保留 ROI 达标且能放量的内容主体',
+    scale:'对该内容主体按 +30% 阶梯加投，同步备新素材防内容衰减；盯 T+1 成交 ROI、挂车点击与退款',
+    ctr:'优化前 3 秒钩子和封面标题，补真实使用场景与痛点开场；点击率跑通前不加投',
+    cvr:'核视频卖点与挂车商品、价格、评价是否一致，补成分/资质/使用效果证据，承接修好前不靠加投硬推',
+    watch:'保留小额自然与付费测试，按周复评完播与挂车转化，达标后再进加投清单',
+    basis:'§5.5 点击层/支付层分层诊断、§5.6 预算阶梯'}
+};
+function promoDimBench(dimKey,r){
+  const byScene=promoBench(r&&r.s);
+  if(byScene) return byScene;
+  const map={keywords:'关键词推广',crowd:'人群推广',content:'超级短视频'};
+  return map[dimKey]?promoBench(map[dimKey]):null;
+}
+function promoDimBenchLine(r,b){
+  if(!b) return '';
+  const ctrD=promoBenchDev(r.ctr,b.ctr,true), cvrD=promoBenchDev(r.cvr,b.cvr,true), cpc=r.k?r.c/r.k:null;
+  const cpcD=promoBenchDev(cpc,b.cpc,false);
+  return '；同行同层级参照（'+PROMO_BENCH.meta.category+' 12/18~12/24）：点击率 '+pct(b.ctr)+'（'+ctrD.txt+'）、点击转化率 '+pct(b.cvr)+'（'+cvrD.txt+'）、市场均价 CPC ¥'+num(b.cpc).toFixed(2)+'（'+cpcD.txt+'）、加购成本 ¥'+num(b.cartCost).toFixed(2)+'、ROI 区间 '+b.roi[0].toFixed(1)+'~'+b.roi[1].toFixed(1);
+}
+function promoDimAdvice(rows,dimKey,label,days){
+  const out=[], dname=PROMO_DIM_LABELS[dimKey]||'多维', pf=PROMO_DIM_PROFILE[dimKey]||PROMO_DIM_PROFILE.plans;
+  if(!rows||!rows.length) return out;
+  const dayScale=Math.max(0.1,Math.min(1,num(days||24)/24));
+  const R=rows.map(r=>({n:r[0],s:r[1],c:num(r[2]),g:num(r[3]),k:num(r[4]),i:num(r[5]),o:num(r[6]),
+    roi:num(r[2])>=1?num(r[3])/num(r[2]):0, ctr:num(r[5])?num(r[4])/num(r[5]):0, cvr:num(r[4])?num(r[6])/num(r[4]):0}));
+  const tot=R.reduce((a,r)=>a+r.c,0)||1, totG=R.reduce((a,r)=>a+r.g,0), avgRoi=tot?totG/tot:0;
+  const minCost=pf.minCost*dayScale, scaleCost=pf.scaleCost*dayScale;
+  const moneyV=v=>'¥'+fmt0(v);
+  const brief=r=>'「'+r.n+(r.s?'（'+r.s+'）':'')+'」花费 '+moneyV(r.c)+'、成交 '+moneyV(r.g)+'、账面ROI '+r.roi.toFixed(2)+
+    '（维度均值 '+avgRoi.toFixed(2)+'）、点击率 '+pct(r.ctr)+'、点击转化率 '+pct(r.cvr)+'、点击 '+fmt0(r.k)+'、展现 '+fmt0(r.i)+'、成交笔数 '+fmt0(r.o)+'，占本维度榜单花费 '+pct(r.c/tot)+promoDimBenchLine(r,promoDimBench(dimKey,r));
+  const push=(level,cat,r,title,action,basis,gap)=>out.push({level,cat,obj:r.n,title,
+    evidence:label+' 范围 '+brief(r)+'。',basis,action,gap:gap||''});
+  const STD_GAP='账面 ROI 未扣货品成本/物流/佣金/退款摊销，不能作为唯一止损线';
+  // P0：高消耗低投产，逐一列前 3 个具体对象（按资金损失影响排序）
+  R.filter(r=>r.c>=minCost&&r.roi<pf.lowRoi)
+    .sort((a,b)=>(b.roi-pf.lowRoi)*b.c-(a.roi-pf.lowRoi)*a.c).slice(0,3)
+    .forEach(r=>push('P0',dname+'止损',r,
+      dname+'止损 · '+r.n.slice(0,30)+'（ROI '+r.roi.toFixed(2)+' < '+pf.lowRoi.toFixed(1)+'）',
+      pf.stop+'；本次收缩预算约 '+moneyV(r.c*0.2)+'（当前花费 20%），单次调整不超过 −20%，不一次大幅关停导致重新学习。',
+      '知识库 §5.5「点击层弱先换主图/删弱相关词，支付层弱先修价格/评价/优惠门槛」、§8.3 每日核对消耗/产出/ROI、'+pf.basis+'。',
+      STD_GAP));
+  // P1：高效可放量，逐一列前 3 个具体对象
+  R.filter(r=>r.c>=scaleCost&&r.roi>=pf.highRoi)
+    .sort((a,b)=>b.roi*b.c-a.roi*a.c).slice(0,3)
+    .forEach(r=>push('P1',dname+'放量',r,
+      dname+'放量 · '+r.n.slice(0,30)+'（ROI '+r.roi.toFixed(2)+' ≥ '+pf.highRoi.toFixed(1)+'）',
+      pf.scale+'；按 +30% 试探增量约 '+moneyV(r.c*0.3)+'，单次调整不超过 +50%，边际投产衰减即停止加预算。',
+      '知识库 §5.6「基准日预算观察 1 个完整购买周期 → +30% → +30%，单次不超过 +50%」、'+pf.basis+'。',
+      '真实保本投产比需扣成本字段，当前仅按账面 ROI 与漏斗做效率归因'));
+  // P1：点击层短板，逐一列前 2 个高展现低点击对象
+  R.filter(r=>r.i>=100000*dayScale&&r.ctr<0.03).sort((a,b)=>b.i-a.i).slice(0,2)
+    .forEach(r=>push('P1','点击层诊断',r,
+      dname+'点击层 · '+r.n.slice(0,30)+'（点击率 '+pct(r.ctr)+'，展现 '+fmt0(r.i)+'）',
+      pf.ctr+'；记录新版本点击率与展现比值再决策。',
+      '知识库 §5.5 点击层弱先换主图/删弱相关词，不急降价；§5.2 承接能力自检七项。',''));
+  // P1：支付层短板，逐一列前 2 个高点击低转化对象（不与点击层同对象重复）
+  const ctrNames=R.filter(r=>r.i>=100000*dayScale&&r.ctr<0.03).sort((a,b)=>b.i-a.i).slice(0,2).map(r=>r.n);
+  R.filter(r=>r.k>=5000*dayScale&&r.cvr<0.08&&ctrNames.indexOf(r.n)<0).sort((a,b)=>b.k-a.k).slice(0,2)
+    .forEach(r=>push('P1','支付层诊断',r,
+      dname+'支付层 · '+r.n.slice(0,30)+'（点击转化率 '+pct(r.cvr)+'，点击 '+fmt0(r.k)+'）',
+      pf.cvr+'。',
+      '知识库 §5.5 点击强、加购/支付弱属承接层问题，先修价格/评价/优惠门槛与客服；§5.2 承接七项。',''));
+  // P2：高点击高转化但投产偏低 → 客单/退款/归因复核
+  R.filter(r=>r.c>=minCost&&r.ctr>=0.10&&r.cvr>=0.15&&r.roi<pf.lowRoi).slice(0,2)
+    .forEach(r=>push('P2','客单与归因复核',r,
+      dname+'客单复核 · '+r.n.slice(0,30)+'（点击率 '+pct(r.ctr)+'、转化率 '+pct(r.cvr)+' 但 ROI '+r.roi.toFixed(2)+'）',
+      '先核对关联成交客单价、退款率与归因口径是否一致，再决定保留或收缩；不据此直接判定亏损。',
+      '知识库 §5.1 保本投产比 = 1 ÷ 可支配推广费率（需扣货品成本、物流、佣金、让利、退款摊销）；§6 新客 ROI 还原真实拉新效果。',
+      '源表缺成本/退款/客单分摊字段，不计算保本投产比'));
+  // P2：中效观察对象（点名具体对象，不笼统）
+  const mid=R.filter(r=>r.c>=minCost&&r.roi>=pf.lowRoi&&r.roi<pf.highRoi).sort((a,b)=>b.c-a.c).slice(0,2);
+  if(mid.length) push('P2',dname+'观察',mid[0],
+    dname+'观察 · '+mid.map(r=>r.n.slice(0,20)+'（ROI '+r.roi.toFixed(2)+'）').join('、'),
+    pf.watch+'；同时关注 '+mid.map(r=>r.n.slice(0,18)).join('、')+' 的 T+2 成交 ROI 变化。',
+    '知识库 §5.6 预算阶梯与边际投产判断、'+pf.basis+'。','');
+  // P1：集中度风险
+  const top3Arr=R.slice().sort((a,b)=>b.c-a.c).slice(0,3), top3=top3Arr.reduce((a,r)=>a+r.c,0)/tot;
+  if(top3>0.5){
+    out.push({level:'P1',cat:'账户集中度',obj:'',
+      title:dname+'前 3 项花费占 '+pct(top3)+'：'+top3Arr.map(r=>r.n.slice(0,18)).join(' / '),
+      evidence:label+' 范围榜单 Top3 花费合计 '+moneyV(top3Arr.reduce((a,r)=>a+r.c,0))+' / 榜单合计 '+moneyV(tot)+'。',
+      basis:'知识库 §5.3 四大工具分工、§7 小预算多计划搭账户，避免单计划/单素材过度集中。',
+      action:'用小额计划分散测试新词、新人群与新素材，保持主力对象稳定；新对象静置观察 1 个完整购买周期后再决定是否加量。',
+      gap:''});
+  }
+  const pm=(D.promo&&D.promo.meta)||{}, ps=(D.promo&&D.promo.summary)||{};
+  const totalNote=num(ps.cost)>0?('；计划报表全盘口径 '+num(pm.days)+' 天花费 '+moneyV(ps.cost)+'、成交 '+moneyV(ps.gmv)+'、账面ROI '+num(ps.roi).toFixed(2)+'（源表 '+((pm.range||[]).join(' ~ '))+'）'):'';
+  out.push({level:'P2',cat:'口径红线',
+    title:dname+'仅作单维度下钻，不可与计划报表或其它维度相加',
+    evidence:label+' 范围 '+dname+'榜单 '+R.length+' 项，花费合计 '+moneyV(tot)+totalNote+'。',
+    basis:'知识库 §5.1 保本投产比需扣可支配推广费；关键词/内容报表可安全下钻，人群/地域/创意为跨场景或明细维度，彼此重叠。',
+    action:'总盘与日趋势以「计划报表」为准，本维度仅用于定位具体对象；补齐成本与退款分摊后再设利润线。',
+    gap:'缺可支配推广费率/成本字段，禁止臆造保本投产比'});
+  return out.sort((a,b)=>({P0:0,P1:1,P2:2}[a.level]||9)-({P0:0,P1:1,P2:2}[b.level]||9));
+}
+function promoDimAdviceHtml(rows,dimKey,label,days){
+  const advice=promoDimAdvice(rows,dimKey,label,days), dname=PROMO_DIM_LABELS[dimKey]||'多维';
+  const items=advice.map(a=>'<div class="ai-item '+esc(a.level)+'"><div class="ai-head"><span class="ai-tag '+esc(a.level)+'">'+esc(a.level)+'</span>'+
+    '<span class="sop-cat">'+esc(a.cat||dname)+'</span><b>'+esc(a.title)+'</b></div>'+
+    '<div class="ai-evidence"><b>证据</b>'+esc(a.evidence)+'</div>'+
+    '<div class="ai-basis"><b>知识库依据</b>'+esc(a.basis)+'</div>'+
+    '<div class="ai-action"><b>执行动作</b>'+esc(a.action)+'</div>'+
+    (a.gap?'<div class="ai-src">口径缺口：'+esc(a.gap)+'</div>':'')+'</div>').join('');
+  const steps=advice.filter(a=>a.level!=='P2').map((a,i)=>'<li><b>['+esc(a.level)+'] '+esc((a.obj||a.cat||'').slice(0,26))+' · '+esc(a.cat)+'</b>：'+esc(a.action)+'</li>').join('');
+  return '<div class="card ai-card"><div class="card-head"><h2>AI 策略建议 · '+esc(dname)+' · '+esc(label)+'</h2>'+
+    '<span class="hint">逐对象精细归因 · 共 '+advice.length+' 条 · 随维度与顶部时间条联动</span></div>'+
+    '<div class="ai-list">'+items+'</div>'+
+    (steps?'<div class="note" style="margin-top:12px"><b>具体行动方向（按优先级执行）</b><ol style="margin:6px 0 0;padding-left:22px">'+steps+'</ol></div>':'')+'</div>';
+}
+function promoAllDimActions(dates,label){
+  const out=[];
+  Object.keys(PROMO_DIM_LABELS).forEach(k=>{
+    const rows=promoDimRows(dates,true,k);
+    promoDimAdvice(rows,k,label,dates.length).filter(a=>a.level==='P0'||a.level==='P1').slice(0,4).forEach(a=>{
+      out.push({dim:PROMO_DIM_LABELS[k],dimKey:k,level:a.level,cat:a.cat,obj:a.obj||'—',title:a.title,action:a.action});
+    });
+  });
+  return out;
+}
+function promoAllDimActionsHtml(dates,label){
+  const rows=promoAllDimActions(dates,label);
+  const body=rows.map(r=>'<tr><td><b>'+esc(r.dim)+'</b></td><td><span class="ai-tag '+esc(r.level)+'">'+esc(r.level)+'</span></td>'+
+    '<td>'+esc(r.cat)+'</td><td><b>'+esc(r.obj)+'</b></td><td>'+esc(r.action)+'</td></tr>').join('');
+  return '<div class="card"><div class="card-head"><h2>六维对象级执行清单 · '+esc(label)+'</h2>'+
+    '<span class="hint">计划 / 关键词 / 人群 / 地域 / 创意 / 内容 · 每维 P0→P1 前 4 条 · 直接按对象执行</span></div>'+
+    '<div class="table-wrap promo-scroll"><table><thead><tr><th>维度</th><th>级别</th><th>类型</th><th>具体对象</th><th>执行动作</th></tr></thead><tbody>'+body+'</tbody></table></div></div>';
 }
 function promoDoc(){
   const per=promoPeriod(), {p,dates,byDate,sm,scenes,psm,prevScenes,label,granName}=per;
@@ -2261,7 +2736,7 @@ function promoDoc(){
     return '<tr><td>'+esc(d)+'</td><td>¥'+fmt0(r.cost)+'</td><td>¥'+fmt0(r.gmv)+'</td>'+
       '<td><b>'+roiOf(r)+'</b></td><td>'+signPct(dod)+'</td>'+
       '<td>'+fmt0(r.clicks)+'</td><td>'+pct(r.ctr)+'</td><td>'+fmt0(r.carts)+'</td>'+
-      '<td>'+fmt0(r.orders)+'</td><td>'+fmt0(r.visits)+'</td></tr>';
+      '<td>'+fmt0(r.orders)+'</td><td>'+fmt0(r.imp)+'</td></tr>';
   }).join('');
   const activeNames=scenes.filter(s=>num(s.cost)>=1).map(s=>s.name);
   const sel=(promoScene==='__total__'||activeNames.includes(promoScene))?promoScene:'__total__';
@@ -2270,7 +2745,7 @@ function promoDoc(){
   const sceneDetailRows=promoSceneRows().map(r=>'<tr><td>'+esc(r.date)+'</td><td>¥'+fmt0(r.cost)+'</td><td>¥'+fmt0(r.gmv)+'</td>'+
     '<td><b>'+roiOf(r)+'</b></td><td>'+fmt0(r.clicks)+'</td><td>'+pct(r.ctr)+'</td>'+
     '<td>'+(num(r.cpc)?'¥'+num(r.cpc).toFixed(2):'—')+'</td><td>'+pct(r.cvr)+'</td>'+
-    '<td>'+pct(r.cartRate)+'</td><td>'+fmt0(r.orders)+'</td><td>'+fmt0(r.visits)+'</td></tr>').join('');
+    '<td>'+pct(r.cartRate)+'</td><td>'+fmt0(r.orders)+'</td><td>'+fmt0(r.imp)+'</td></tr>').join('');
   const adviceHtml=advice.map(a=>'<div class="ai-item '+esc(a.level)+'"><div class="ai-head"><span class="ai-tag '+esc(a.level)+'">'+esc(a.level)+'</span>'+
     '<span class="sop-cat">'+esc(a.cat||'策略')+'</span><b>'+esc(a.title)+'</b></div>'+
     '<div class="ai-evidence"><b>证据</b>'+esc(a.evidence)+'</div>'+
@@ -2278,21 +2753,43 @@ function promoDoc(){
     '<div class="ai-action"><b>执行动作</b>'+esc(a.action)+'</div>'+
     (a.gap?'<div class="ai-src">口径缺口：'+esc(a.gap)+'</div>':'')+'</div>').join('');
   const prevLabel=per.prevDates.length?(per.prevDates[0]+' ~ '+per.prevDates[per.prevDates.length-1]):'无前'+granName+'数据';
-  const html='<div class="card"><div class="card-head"><h2>站内推广分析 · '+esc(label)+'</h2><span class="hint">'+esc(meta.source||'站内营销推广数据表')+' · 当前范围 '+fmt0(dates.length)+' 天 · 源表 '+esc((meta.range||[]).join(' ~ '))+'</span><button type="button" class="btn sm" id="copyPromo">复制当前周期策略简报</button></div>'+
+  const html='<div class="card"><div class="card-head"><h2>站内推广分析 · '+esc(label)+'</h2><span class="hint">'+esc(meta.source||'天猫万相台（阿里妈妈推广）多维报表')+' · 当前范围 '+fmt0(dates.length)+' 天 · 源表 '+esc((meta.range||[]).join(' ~ '))+'</span><button type="button" class="btn sm" id="copyPromo">复制当前周期策略简报</button></div>'+
     '<div class="ai-hero">'+stats.map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div>'+
-    '<div class="hint">口径：顶部时间条按「'+esc(granName)+'」联动本页，一行 = 一个日期 × 一个营销场景；ROI = 总成交金额 ÷ 花费；点击率 = 点击量 ÷ 展现量；点击转化率 = 总成交笔数 ÷ 点击量；加购率 = 总购物车数 ÷ 点击量；所有比率均按所选周期先汇总再计算，<b>不取日率平均</b>。源表：<a href="'+esc(meta.url||'https://www.kdocs.cn/l/ckDPjqau8LA5')+'" target="_blank" rel="noopener">营销场景报表.xlsx</a></div></div>'+
+    '<div class="hint">口径：顶部时间条按「'+esc(granName)+'」联动本页，总盘以万相台「计划报表」为准、一行 = 一个日期 × 一个营销场景；ROI = 总成交金额 ÷ 花费；点击率 = 点击量 ÷ 展现量；点击转化率 = 总成交笔数 ÷ 点击量；加购率 = 总购物车数 ÷ 点击量；所有比率均按所选周期先汇总再计算，<b>不取日率平均</b>。源表：<a href="'+esc(meta.url||'https://one.alimama.com/index.html#!/report/data-center/index')+'" target="_blank" rel="noopener">阿里妈妈万相台数据中心（六维导出报表）</a></div></div>'+
+    promoBenchHtml(per)+
     '<div class="card"><div class="card-head"><h2>营销场景结构与预算占比 · '+esc(label)+'</h2><span class="hint">知识库 §5.3 四大工具分工与预算占比 · 零消耗场景仅归因尾量不参与 ROI</span></div>'+
       '<div class="table-wrap"><table><thead><tr><th>场景</th><th>花费</th><th>花费占比</th><th>知识库参考</th><th>成交</th><th>账面ROI</th><th>点击率</th><th>CPC</th><th>加购率</th><th>加购成本</th><th>有效天数</th></tr></thead><tbody>'+sceneRows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>场景环比对比</h2><span class="hint">当前 '+esc(label)+' vs 前一等长周期 '+esc(prevLabel)+'</span></div>'+
       '<div class="table-wrap"><table><thead><tr><th>场景</th><th>本周期花费</th><th>本周期成交</th><th>本周期ROI</th><th>较前周期</th><th>CPC</th><th>点击率</th><th>加购率</th><th>加购成本</th></tr></thead><tbody>'+d7Rows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>逐日表现 · '+esc(label)+'</h2><span class="hint">按顶部时间条所选范围筛选 · 按日期倒序</span></div>'+
-      '<div class="table-wrap promo-scroll"><table><thead><tr><th>日期</th><th>花费</th><th>成交</th><th>ROI</th><th>ROI环比</th><th>点击</th><th>点击率</th><th>加购</th><th>成交笔数</th><th>引导访问量</th></tr></thead><tbody>'+dailyRows+'</tbody></table></div></div>'+
+      '<div class="table-wrap promo-scroll"><table><thead><tr><th>日期</th><th>花费</th><th>成交</th><th>ROI</th><th>ROI环比</th><th>点击</th><th>点击率</th><th>加购</th><th>成交笔数</th><th>展现量</th></tr></thead><tbody>'+dailyRows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>场景逐日明细</h2><span class="hint">按场景筛选所选周期核心指标</span><div class="kw-tools" style="margin:0"><select id="promoSceneSel" class="select">'+sceneOptions+'</select></div></div>'+
-      '<div class="table-wrap promo-scroll"><table><thead><tr><th>日期</th><th>花费</th><th>成交</th><th>ROI</th><th>点击</th><th>点击率</th><th>CPC</th><th>点击转化率</th><th>加购率</th><th>成交笔数</th><th>引导访问量</th></tr></thead><tbody>'+sceneDetailRows+'</tbody></table></div></div>'+
+      '<div class="table-wrap promo-scroll"><table><thead><tr><th>日期</th><th>花费</th><th>成交</th><th>ROI</th><th>点击</th><th>点击率</th><th>CPC</th><th>点击转化率</th><th>加购率</th><th>成交笔数</th><th>展现量</th></tr></thead><tbody>'+sceneDetailRows+'</tbody></table></div></div>'+
+    promoDimHtml(dates,label)+
+    promoDimAdviceHtml(promoDimRows(dates,true),promoDimTab,label,dates.length)+
+    promoAllDimActionsHtml(dates,label)+
     '<div class="card ai-card"><div class="card-head"><h2>知识库策略建议 · '+esc(label)+'</h2><span class="hint">《天猫运营SOP知识库》规则自动归因 · 共 '+advice.length+' 条</span></div><div class="ai-list">'+adviceHtml+'</div></div>'+
-    '<div class="card"><h3>口径与红线</h3><div class="hint">站内推广账面 ROI 不等于利润线。知识库 §5.1：保本投产比 = 成交金额 ÷ 可支配推广费 = 1 ÷ 推广费率，可支配推广费须扣货品成本、物流包装、平台佣金与手续费、优惠让利、售后退款摊销与固定费用分摊（赠品小样必须计提）；本表无上述字段，<b>不计算保本投产比、不臆造利润线</b>。§5.3 预算紧张宁砍人群推广也要保住关键词推广；§5.6 全站推广严禁 0 销量低权重新品与暴力烧钱，预算按基准→+30%→+30% 阶梯递增；§8.1 任一核心指标较昨日下滑超 20% 先报主管。关键词推广 ≈ 店铺日报「直通车费用」，人群推广 ≈ 引力，货品全站推广 ≈ 全站，跨表核对时按此映射，不与站外推广分析折后口径混用。</div></div>';
+    '<div class="card"><h3>口径与红线</h3><div class="hint">站内推广账面 ROI 不等于利润线。知识库 §5.1：保本投产比 = 成交金额 ÷ 可支配推广费 = 1 ÷ 推广费率，可支配推广费须扣货品成本、物流包装、平台佣金与手续费、优惠让利、售后退款摊销与固定费用分摊（赠品小样必须计提）；本表无上述字段，<b>不计算保本投产比、不臆造利润线</b>。§5.3 预算紧张宁砍人群推广也要保住关键词推广；§5.6 全站推广严禁 0 销量低权重新品与暴力烧钱，预算按基准→+30%→+30% 阶梯递增；§8.1 任一核心指标较昨日下滑超 20% 先报主管。关键词推广 ≈ 店铺日报「直通车费用」，人群推广 ≈ 引力，货品全站推广 ≈ 全站，跨表核对时按此映射，不与站外推广分析折后口径混用。总盘与日趋势取「计划报表」（近7天花费 ¥328,683.96 与后台账户核心数据一致）；关键词报表下钻关键词推广、内容报表下钻超级短视频；人群/地域/创意为跨场景或明细维度，各表花费互相重叠，<b>不可跨表相加</b>，创意已按「日期+场景+创意ID」去重。</div></div>';
+  const dimAdvice=promoDimAdvice(promoDimRows(dates,true),promoDimTab,label,dates.length);
+  const dm=PROMO_DIM_LABELS[promoDimTab]||'多维';
+  const allActions=promoAllDimActions(dates,label);
   const text=['EHD店铺经营分析 · 站内推广分析策略简报（'+esc(label)+'，源表 '+esc((meta.range||[]).join(' ~ '))+'）',
     ...stats.map(x=>x[0]+'：'+x[1]),'',
+    '【同行同层级基准对照（'+PROMO_BENCH.meta.window+' · '+PROMO_BENCH.meta.category+'）】',
+    ...scenes.filter(s=>promoBench(s.name)&&num(s.cost)>=1).map(s=>{
+      const b=promoBench(s.name), ctrD=promoBenchDev(s.ctr,b.ctr,true), cvrD=promoBenchDev(s.cvr,b.cvr,true), cpcD=promoBenchDev(s.cpc,b.cpc,false), cartD=promoBenchDev(s.cartCost,b.cartCost,false);
+      return s.name+'（第一优先看 '+b.focus+'）：点击率 '+pct(s.ctr)+' vs 同行 '+pct(b.ctr)+'（'+ctrD.txt+'）、点击转化率 '+pct(s.cvr)+' vs 同行 '+pct(b.cvr)+'（'+cvrD.txt+'）、CPC ¥'+num(s.cpc).toFixed(2)+' vs 市场均价 ¥'+num(b.cpc).toFixed(2)+'（'+cpcD.txt+'）、加购成本 ¥'+num(s.cartCost).toFixed(2)+' vs 同行 ¥'+num(b.cartCost).toFixed(2)+'（'+cartD.txt+'）、账面ROI '+roiOf(s)+' vs 同行区间 '+b.roi[0].toFixed(1)+'~'+b.roi[1].toFixed(1)+'；判断逻辑：'+b.logic;
+    }),
+    '三层参照：'+PROMO_BENCH.meta.rule,'',
+    '【AI 策略建议 · '+dm+'维度】',
+    ...dimAdvice.map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+a.title+'\n证据：'+a.evidence+'\n知识库依据：'+a.basis+'\n执行动作：'+a.action+(a.gap?'\n口径缺口：'+a.gap:'')),
+    '【具体行动方向（按优先级执行）】',
+    ...dimAdvice.filter(a=>a.level!=='P2').map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+(a.obj||'')+'：'+a.action),
+    '',
+    '【六维对象级执行清单（计划/关键词/人群/地域/创意/内容）】',
+    ...allActions.map((a,i)=>(i+1)+'. ['+a.dim+'/'+a.level+'/'+a.cat+'] '+a.obj+'：'+a.action),
+    '',
+    '【知识库全盘策略建议】',
     ...advice.map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+a.title+'\n证据：'+a.evidence+'\n知识库依据：'+a.basis+'\n执行动作：'+a.action+(a.gap?'\n口径缺口：'+a.gap:''))
   ].join('\n');
   return {html,text,advice,label,dates};
@@ -2317,13 +2814,14 @@ function renderData(){
   h+=`<tr><td>站外推广分析（腾讯/抖音/全媒体）</td><td>${num((D.ud&&D.ud.summary||{}).days)} 天 / ${num((D.ud&&D.ud.meta||{}).sheetsActive)} 张有效表</td><td>${esc((D.ud&&D.ud.summary||{}).firstDate||'')} ~ ${esc((D.ud&&D.ud.summary||{}).lastDate||'')}</td></tr>`;
   const up=udPlanData();
   if(up&&up.rows&&up.rows.length) h+=`<tr><td>腾讯UD推广计划分析（麦斯真实成交口径）</td><td>${up.rows.length} 条计划 / ${(up.scaleUp||[]).length} 条加量清单</td><td>${esc((up.meta||{}).range||'')}</td></tr>`;
-  h+=`<tr><td>站内营销推广数据表（营销场景报表）</td><td>${num((D.promo&&D.promo.meta||{}).rowCount)} 行 / ${num((D.promo&&D.promo.meta||{}).days)} 天 / ${num((D.promo&&D.promo.scenes||[]).length)} 个场景</td><td>${esc((((D.promo&&D.promo.meta)||{}).range||[]).join(' ~ '))} · ${esc((D.promo&&D.promo.meta||{}).source||'营销场景报表.xlsx')}</td></tr>`;
+  const pd=D.promo&&D.promo.dims||{};
+  h+=`<tr><td>天猫万相台多维报表（阿里妈妈推广）</td><td>${num((D.promo&&D.promo.meta||{}).rowCount)} 行 / ${num((D.promo&&D.promo.meta||{}).days)} 天 / ${num((D.promo&&D.promo.scenes||[]).length)} 个场景 / 6 个维度</td><td>${esc((((D.promo&&D.promo.meta)||{}).range||[]).join(' ~ '))} · ${esc((D.promo&&D.promo.meta||{}).source||'天猫万相台多维报表')}（计划 ${num((pd.plans||{}).rows&&pd.plans.rows.length)} / 关键词 ${num((pd.keywords||{}).rows&&pd.keywords.rows.length)} / 人群 ${num((pd.crowd||{}).rows&&pd.crowd.rows.length)} / 地域 ${num((pd.region||{}).rows&&pd.region.rows.length)} / 创意 ${num((pd.creatives||{}).rows&&pd.creatives.rows.length)} / 内容 ${num((pd.content||{}).rows&&pd.content.rows.length)}）</td></tr>`;
   h+='</tbody></table></div></div>';
-  h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表 + 金山「直通车关键词数据」+ 金山「站内营销推广数据表（营销场景报表.xlsx）」+ 飞书「EHD数据在线表-UDS、UDP、腾讯-2026年」。更新后运行对应 fetch/parse 脚本，再执行 parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
+  h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表 + 金山「直通车关键词数据」+ 天猫万相台（阿里妈妈推广）六维导出报表（计划/关键词/内容/人群/创意/地域）+ 飞书「EHD数据在线表-UDS、UDP、腾讯-2026年」。更新后运行对应 fetch/parse 脚本，再执行 parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
   h+=`<div class="card"><h3>实时累计导入接口</h3><div class="hint">店铺总览 / 单品分析 / 推流分析三块页面已接入 <b>每日数据（实时）</b> 源表：店铺数据区块进入店铺总览与推流分析，商品区块进入单品分析。列「今日实时」单独展示，历史日期列按所选月份累计；比率/ROI/客单价类指标取最新日值，不求和。</div><div class="hint">源表：<a href="${esc(rm.url||'https://www.kdocs.cn/l/crRry1BQID9K')}" target="_blank" rel="noopener">每日数据（实时）</a> · 工作簿 ID <b>${esc(rm.fileId||'PaUNDNNRKxMKWhXHAaUyxxjS7s7eEhWSr')}</b></div></div>`;
   $('#page-data').innerHTML=h;
 }
-const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['推流分析','店铺总体 · 流量转化 · 站内投放 / 站外投放 · ROI'],alerts:['预警中心','分级待办清单'],ai:['AI 策略建议','全量数据源归因 · 可执行策略方向'],keyword:['直通车关键词','词库分层 · 五类状态 · 否定词 · 知识库策略'],ud:['站外推广分析','腾讯/抖音/全媒体 · 逐日趋势 · 商品拆分 · 知识库策略'],promo:['站内推广分析','营销场景结构 · 预算占比 · 逐日趋势 · 知识库策略'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','周/月数据自动拉取 · 优化动作与策略'],data:['数据管理','已接入数据表']};
+const PAGE_META={overview:['店铺总览','净GSV · 目标进度 · 推广投产'],products:['单品分析','单品业绩 Top10 · 单品经营明细'],traffic:['推流分析','店铺总体 · 流量转化 · 站内投放 / 站外投放 · ROI'],alerts:['预警中心','分级待办清单'],ai:['AI 策略建议','全量数据源归因 · 可执行策略方向'],keyword:['直通车关键词','词库分层 · 五类状态 · 否定词 · 知识库策略'],ud:['站外推广分析','腾讯/抖音/全媒体 · 逐日趋势 · 商品拆分 · 知识库策略'],promo:['站内推广分析','万相台计划/关键词/人群/地域/创意/内容 · 场景结构 · 知识库策略'],reports:['日报 / 周报 / 月报','自动取数生成初稿'],collab:['协作模板','周/月数据自动拉取 · 优化动作与策略'],data:['数据管理','已接入数据表']};
 /* 时间条控制 + 每个板块独立浮窗 */
 function setBoardGran(board,g,noRender){
   const st=R[board];
@@ -2553,7 +3051,7 @@ function syncTimebar(){
   syncDateButton();
 }
 function renderAll(){
-  if(curPage!=='overview'&&curPage!=='keyword'&&curPage!=='ud'&&curPage!=='promo') maybeLoadFullData();
+  if(curPage!=='overview'&&curPage!=='keyword'&&curPage!=='ud') maybeLoadFullData();
   calcRangeFor(R.overview); syncGlobalFrom(R.overview); syncTimebar();
   $$('.page').forEach(p=>p.hidden=true); $('#page-'+curPage).hidden=false;
   const m=PAGE_META[curPage]; $('#pageTitle').textContent=m[0];$('#pageSub').textContent=m[1];
@@ -2596,6 +3094,7 @@ function bind(){
     if(e.target.id==='keywordSearch'){keywordSearch=e.target.value;kwUpdateTable();return;}
     if(e.target.id==='productSearch'){applyProductFilter(e.target.value);return;}
     if(e.target.id==='prodDaySearch'){applyProductFilter(e.target.value,'prodDay');return;}
+    if(e.target.id==='promoDimSearch'){promoDimSearch=e.target.value;promoDimUpdateTable();return;}
   });
   document.addEventListener('keydown',e=>{
     if((e.target.id==='productSearch'||e.target.id==='prodDaySearch')&&e.key==='Enter'){
@@ -2631,6 +3130,8 @@ function bind(){
     if(e.target.closest('[data-alert-rule-save]')){saveAlertRulesFromModal();return;}
     // 预警详情：点击预警条目打开；点遮罩/×/关闭收起
     const alertItem=e.target.closest('[data-alert-id]');
+    const dimTab=e.target.closest('[data-promo-dim]');
+    if(dimTab){promoDimTab=dimTab.dataset.promoDim;promoDimSearch='';renderPromo();return;}
     if(alertItem){
       const a=alertIndex[alertItem.dataset.alertId];
       focusAlertId=alertItem.dataset.alertId;
