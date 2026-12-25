@@ -2058,6 +2058,11 @@ function udPlanText(){
     out.push('','【素材创意级 AI 策略建议（版位/定向/批次/落地页拆解）】');
     ca.forEach((a,i)=>out.push((i+1)+'. ['+a.level+'] '+a.cat+' · '+a.title+'｜证据：'+a.evidence+'｜执行动作：'+a.action+(a.gap?'｜口径缺口：'+a.gap:'')));
   }
+  const actionRows=udCreativeActionRows();
+  if(actionRows.length){
+    out.push('','【腾讯UD投放分析 · 素材创意行动方向（加量执行清单 '+actionRows.length+' 条）】');
+    actionRows.forEach((r,i)=>out.push((i+1)+'. ['+r.priority+'] '+r.name+'（广告ID '+r.adId+' / 账户 '+r.accountId+'）｜'+r.method+'｜'+r.slot+' × '+r.target+' × 批次 '+r.batch+' × '+r.page+'｜'+r.creativeAction+'｜'+r.watch));
+  }
   out.push('','口径红线：知识库§5.1保本投产比需扣货品成本/物流/佣金/让利/退款摊销，本表缺成本字段，不计算保本线，不臆造利润线。');
   return out.join('\n');
 }
@@ -2188,7 +2193,7 @@ function udCreativeAdvice(){
     basis:'知识库 §5.1 保本投产比 = 1 ÷ 可支配推广费率（需扣货品成本、物流、佣金、让利、退款摊销）；§8.3 每日核对消耗/产出/ROI。',
     action:'素材加减量一律按麦斯真实成交 ROI 与下单 ROI 判断，不用后台回传 ROI；补齐成本与退款分摊后再设素材利润线。',
     gap:'缺可支配推广费率/成本字段，禁止臆造保本投产比'});
-  return out.sort((a,b)=>({P0:0,P1:1,P2:2}[a.level]||9)-({P0:0,P1:1,P2:2}[b.level]||9));
+  return out.sort((a,b)=>({P0:0,P1:1,P2:2}[a.level]??9)-({P0:0,P1:1,P2:2}[b.level]??9));
 }
 function udCreativeTableHtml(rows){
   return rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.slot)+'</td><td>'+esc(r.target)+'</td><td><b>'+esc(r.batch)+'</b></td><td>'+esc(r.page)+'</td><td>'+esc(r.sku)+'</td>'+
@@ -2228,10 +2233,118 @@ function udCreativeHtml(){
     '<div class="ai-list">'+items+'</div>'+
     (steps?'<div class="note" style="margin-top:12px"><b>素材创意具体行动方向（按优先级执行）</b><ol style="margin:6px 0 0;padding-left:22px">'+steps+'</ol></div>':'')+'</div>';
 }
+/* ===== 腾讯UD投放分析 · 素材创意行动方向（基于 8 条加量执行清单，含广告ID/账户ID） ===== */
+function udCreativeActionRows(){
+  const p=udPlanData(), all=udCreativeRows(), groups=udCreativeGroups(all);
+  const byName={}; all.forEach(r=>{byName[r.name]=r;});
+  return (p.scaleUp||[]).map((s,i)=>{
+    const r=byName[s.name]||Object.assign({name:s.name},udCreativeParse(s.name));
+    const c=num(s.cost), roi=num(s.roi);
+    const g=(r.batch&&r.batch!=='—')?groups.find(x=>x.batch===r.batch):null;
+    const cross=g&&g.items.some(x=>x.name!==s.name)
+      ?'同批次「'+r.batch+'」跨版位对照：'+g.items.map(x=>x.slot+' ROI '+num(x.roi).toFixed(2)).join(' / ')+'，优先把预算压在高ROI版位'
+      :'';
+    let act='';
+    if(String(s.method||'').includes('智能放量')){
+      act='保持「'+r.slot+' × '+r.target+' × 批次'+r.batch+'」素材不变，日预算阶梯 +30%（约 ¥'+fmt0(c*0.3)+'）并开智能放量（目标 ROI 2.0）；同步备 2 套同批次前3秒钩子不同切片，T+2 真实成交 ROI 稳后再轮换，避免触发重新学习';
+    }else if(String(s.method||'').includes('加预算+复制')){
+      act='先按阶梯 +30%（约 ¥'+fmt0(c*0.3)+'）加预算验证真实成交 ROI 稳定，再复制 1~2 条换素材批次（保留「'+r.slot+' × '+r.target+'」定向与落地页「'+r.page+'」，仅换前3秒钩子/口播卖点做 A/B 对照）；单条先测 ¥3,000~5,000，不一次改素材+出价+落地页';
+    }else if(String(s.method||'').includes('复制')){
+      act='复制 2~3 条计划，至少改一个素材变量：保留「'+r.slot+' × '+r.target+'」定向与落地页「'+r.page+'」，换前3秒钩子/首帧/口播卖点做批次 A/B/C（当前批次 '+r.batch+'），错开出价避免内部互抢；单条先测 ¥3,000~5,000 跑出真实成交 ROI 再放量';
+    }else if(String(s.method||'').includes('主力')){
+      act='主力稳量优先：日预算阶梯 +20%~30%（约 ¥'+fmt0(c*0.2)+'~¥'+fmt0(c*0.3)+'），不大幅改素材与定向；按批次储备 2~3 套同卖点新切片轮换防疲劳，核主推规格库存与落地页价格/评价，T+1 麦斯真实成交 ROI 跌破 1.8 回退上一档';
+    }else if(c<2000){
+      act='小预算高 ROI 验证：先不加新素材、不换定向，日预算提到 ¥3,000~5,000 验证素材承接（当前 ¥'+fmt0(c)+'）；T+1/T+2 麦斯真实成交 ROI 稳住 ≥2.0 再按 +30%（约 ¥'+fmt0(c*0.3)+'）加量或复制新批次';
+    }else{
+      act='保持当前素材批次与卖点表达，日预算阶梯 +30%（约 ¥'+fmt0(c*0.3)+'，单次≤+50%、不翻倍）；同时另开 1~2 条同定向新素材小预算对照，不同时改素材/出价/落地页，观察 T+1/T+2 真实成交 ROI';
+    }
+    if(r.sku&&r.sku!=='主推防脱') act+='；素材卖点聚焦「'+r.sku+'」场景演示与功效证据，落地页「'+r.page+'」核评价与优惠门槛';
+    if(cross) act+='；'+cross;
+    return Object.assign({},s,r,{
+      creativeAction:act,
+      watch:'盯 T+1/T+2 麦斯真实成交 ROI（当前 '+roi.toFixed(2)+'），跌破 1.8 或连续 2 天低于 2.0 暂停加量并回退上一档预算；单次预算调整 ≤+30%（不超过 +50%）'
+    });
+  }).sort((a,b)=>({高:0,中:1,低:2}[a.priority]??9)-({高:0,中:1,低:2}[b.priority]??9)||num(b.cost)-num(a.cost));
+}
+function udCreativeActionAdvice(){
+  const rows=udCreativeActionRows();
+  if(!rows.length) return [];
+  const out=[], brief=r=>'「'+r.name+'」（广告ID '+r.adId+' / 账户 '+r.accountId+'）消耗 ¥'+fmt0(r.cost)+'、真实成交ROI '+num(r.roi).toFixed(2)+'、下单ROI '+num(r.orderRoi).toFixed(2)+'、版位 '+r.slot+' / 定向 '+r.target+' / 素材批次 '+r.batch+' / 落地页 '+r.page+' / 规格 '+r.sku;
+  rows.forEach((r,i)=>{
+    out.push({level:r.priority==='高'?'P0':'P1',cat:'加量素材行动 · '+r.priority,obj:r.name,
+      title:'['+r.priority+'] '+r.name.slice(0,38)+'（'+r.method+' · ROI '+num(r.roi).toFixed(2)+'）',
+      evidence:brief(r)+'。原加量动作：'+r.do+'。',
+      basis:'腾讯UD投放分析加量执行清单（麦斯真实成交口径）；知识库 §5.6 预算阶梯基准→+30%→+30%、单次≤+50%、边际投产衰减即停止加预算；§8.3 每日核对消耗/产出/ROI。',
+      action:r.creativeAction+'；'+r.watch,
+      gap:'缺货品成本/物流/佣金/退款摊销，不计算保本投产比'});
+  });
+  const core=rows.filter(r=>r.slot==='智投'&&r.target==='女25以上');
+  const cCost=core.reduce((a,r)=>a+num(r.cost),0), cGmv=core.reduce((a,r)=>a+num(r.gmv),0);
+  out.push({level:'P1',cat:'素材模板沉淀',
+    title:'沉淀「智投 × 女25以上」高 ROI 素材模板（'+core.length+' 条加量广告）',
+    evidence:'加量清单中「智投 × 女25以上」共 '+core.length+' 条、消耗 ¥'+fmt0(cCost)+'、成交 ¥'+fmt0(cGmv)+'、加权真实成交ROI '+(cCost?(cGmv/cCost).toFixed(2):'0.00')+'；批次 '+core.map(r=>r.batch).filter(b=>b&&b!=='—').join('、')+'。',
+    basis:'女25以上已验证优于通投（真实成交 ROI 1.97 vs 1.24~1.43，见「怎么调整」放宽定向规则）；同一高 ROI 组合可复用脚本结构，跨版位需小步验证。',
+    action:'把上述批次的前3秒钩子、卖点顺序与落地页结构沉淀为标准模板；复制模板到「视频号+公众号」「视频号+小程序」版位各开 1 条小预算测试，仅改版位不改素材主体与定向，T+2 真实成交 ROI 达标再放大。',
+    gap:''});
+  const main=rows.find(r=>String(r.method||'').includes('主力'));
+  if(main){
+    out.push({level:'P1',cat:'主力素材命名与轮换',
+      title:'主力广告「'+main.name+'」补素材批次命名并建轮换池',
+      evidence:'「'+main.name+'」（广告ID '+main.adId+' / 账户 '+main.accountId+'）消耗 ¥'+fmt0(main.cost)+'、占 8 条加量清单消耗主要份额、真实成交ROI '+num(main.roi).toFixed(2)+'，名称未标注素材批次，无法做批次级归因。',
+      basis:'知识库 §5.6 边际投产衰减即停止加预算、§8.3 每日核对消耗/产出/ROI；素材疲劳需按批次轮换而非整计划重开。',
+      action:'在腾讯广告后台为该主力广告补统一命名（版位-定向-素材批次-落地页），同时备 2~3 套同卖点新切片做 A/B 轮换；日预算阶梯 +20%~30%，不一次改素材+出价+定向，T+1 真实成交 ROI <1.8 回退上一档。',
+      gap:''});
+  }
+  out.push({level:'P2',cat:'素材创意口径红线',
+    title:'素材行动只认麦斯真实成交 ROI，不翻倍、不同时改三要素',
+    evidence:'加量清单 8 条合计消耗 ¥'+fmt0(rows.reduce((a,r)=>a+num(r.cost),0))+'、加权真实成交ROI '+(rows.reduce((a,r)=>a+num(r.cost),0)?(rows.reduce((a,r)=>a+num(r.gmv),0)/rows.reduce((a,r)=>a+num(r.cost),0)).toFixed(2):'0.00')+'；腾讯广告后台回传仅约 37% 下单、42% 成交。',
+    basis:'知识库 §5.1 保本投产比 = 1 ÷ 可支配推广费率（需扣货品成本、物流、佣金、让利、退款摊销）；加量三铁律：阶梯加别翻倍、盯麦斯 T+1 真实成交 ROI、小预算先加到 3000~5000 验证。',
+    action:'所有素材加量/复制/换批次均按麦斯真实成交 ROI 判断；单次预算调整 ≤+30%（不超过 +50%），同一轮不同时改素材、出价与落地页；补齐成本与退款摊销后再设素材利润线。',
+    gap:'缺可支配推广费率/成本字段，禁止臆造保本投产比'});
+  return out;
+}
+function udCreativeActionText(){
+  const rows=udCreativeActionRows(), advice=udCreativeActionAdvice();
+  if(!rows.length) return '';
+  const m=udPlanData().meta||{};
+  const out=['腾讯UD投放分析 · 素材创意行动方向（基于加量执行清单 '+rows.length+' 条 · '+esc(m.range||'')+' · 麦斯真实成交口径）',
+    '行动原则：阶梯加预算（单次 ≤+30%、不超过+50%）、不同时改素材/出价/落地页、盯 T+1/T+2 麦斯真实成交 ROI（跌破1.8回退）。',''];
+  rows.forEach((r,i)=>{
+    out.push((i+1)+'. ['+r.priority+'] '+r.name+'（广告ID '+r.adId+' / 账户 '+r.accountId+'）');
+    out.push('   创意拆解：版位 '+r.slot+' / 定向 '+r.target+' / 素材批次 '+r.batch+' / 落地页 '+r.page+' / 规格 '+r.sku+'；消耗 ¥'+fmt0(r.cost)+'、真实成交ROI '+num(r.roi).toFixed(2)+'、下单ROI '+num(r.orderRoi).toFixed(2)+'；加量方式：'+r.method+'（'+r.do+'）');
+    out.push('   素材创意行动：'+r.creativeAction);
+    out.push('   观察与止损：'+r.watch);
+  });
+  out.push('','【素材模板与全局方向】');
+  advice.filter(a=>a.cat==='素材模板沉淀'||a.cat==='主力素材命名与轮换'||a.cat==='素材创意口径红线').forEach((a,i)=>
+    out.push((i+1)+'. ['+a.level+'] '+a.title+'｜证据：'+a.evidence+'｜执行动作：'+a.action+(a.gap?'｜口径缺口：'+a.gap:'')));
+  out.push('','口径红线：知识库§5.1保本投产比需扣货品成本/物流/佣金/让利/退款摊销，本表缺成本字段，不计算保本线，不臆造利润线。');
+  return out.join('\n');
+}
+function udCreativeActionHtml(){
+  const rows=udCreativeActionRows(), advice=udCreativeActionAdvice();
+  if(!rows.length) return '';
+  const m=udPlanData().meta||{};
+  const actionRows=rows.map(r=>'<tr><td class="'+(r.priority==='高'?'up':'')+'"><b>'+esc(r.priority)+'</b></td><td><b>'+esc(r.name)+'</b><div class="muted" style="font-size:11px">广告ID '+esc(r.adId)+' / 账户 '+esc(r.accountId)+'</div></td>'+
+    '<td>'+esc(r.slot)+' / '+esc(r.target)+'<div class="muted" style="font-size:11px">批次 '+esc(r.batch)+' · '+esc(r.page)+' · '+esc(r.sku)+'</div></td>'+
+    '<td>¥'+fmt0(r.cost)+'</td><td><b>'+num(r.roi).toFixed(2)+'</b></td><td>'+esc(r.method)+'</td>'+
+    '<td style="min-width:280px">'+esc(r.creativeAction)+'<div class="muted" style="font-size:11px;margin-top:4px">'+esc(r.watch)+'</div></td></tr>').join('');
+  const summary=advice.filter(a=>a.cat==='素材模板沉淀'||a.cat==='主力素材命名与轮换'||a.cat==='素材创意口径红线').map(a=>
+    '<div class="ai-item '+esc(a.level)+'"><div class="ai-head"><span class="ai-tag '+esc(a.level)+'">'+esc(a.level)+'</span><span class="sop-cat">'+esc(a.cat)+'</span><b>'+esc(a.title)+'</b></div>'+
+    '<div class="ai-evidence"><b>证据</b>'+esc(a.evidence)+'</div><div class="ai-basis"><b>判断依据</b>'+esc(a.basis)+'</div>'+
+    '<div class="ai-action"><b>执行动作</b>'+esc(a.action)+'</div>'+(a.gap?'<div class="ai-src">口径缺口：'+esc(a.gap)+'</div>':'')+'</div>').join('');
+  const steps=rows.map((r,i)=>'<li><b>['+esc(r.priority)+'] '+esc(r.name)+'（'+esc(r.adId)+'）</b>：'+esc(r.creativeAction)+'</li>').join('');
+  return '<div class="card ai-card"><div class="card-head"><h2>腾讯UD投放分析 · 素材创意行动方向（加量执行清单 '+rows.length+' 条）</h2>'+
+    '<span class="hint">基于 '+esc(m.range||'')+' 加量执行清单 · 逐条拆解素材批次/版位/定向/落地页 · 麦斯真实成交口径</span>'+
+    '<button type="button" class="btn sm" id="copyUdCreativeAction">复制素材创意行动方向</button></div>'+
+    '<div class="table-wrap ud-scroll"><table><thead><tr><th>优先级</th><th>广告名称 / 广告ID / 账户ID</th><th>版位 / 定向 / 素材要素</th><th>消耗</th><th>成交ROI</th><th>加量方式</th><th>素材创意具体行动与观察止损</th></tr></thead><tbody>'+actionRows+'</tbody></table></div>'+
+    '<div class="ai-list" style="margin-top:12px">'+summary+'</div>'+
+    '<div class="note" style="margin-top:12px"><b>素材创意行动方向（按优先级执行，后台可按广告ID直接搜索）</b><ol style="margin:6px 0 0;padding-left:22px">'+steps+'</ol></div></div>';
+}
 function renderUD(){
   const doc=udDoc();
   udText=doc.text;
-  $('#page-ud').innerHTML=doc.html+udPlanHtml()+udCreativeHtml();
+  $('#page-ud').innerHTML=doc.html+udPlanHtml()+udCreativeActionHtml()+udCreativeHtml();
   udUpdateProducts();
 }
 /* ===== 站内推广分析板块：天猫万相台（阿里妈妈推广）六维报表 + 天猫运营SOP知识库策略（跟随顶部时间条按日/周/月联动） ===== */
@@ -3164,6 +3277,12 @@ function bind(){
     if(e.target.id==='copyUd'){
       if(!udText){toast('该周期暂无站外推广分析策略简报');return;}
       try{navigator.clipboard.writeText(udText).then(()=>toast('已复制站外推广分析策略简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
+      return;
+    }
+    if(e.target.id==='copyUdCreativeAction'){
+      const t=udCreativeActionText();
+      if(!t){toast('暂无腾讯UD素材创意行动方向');return;}
+      try{navigator.clipboard.writeText(t).then(()=>toast('已复制腾讯UD素材创意行动方向'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
       return;
     }
     if(e.target.id==='copyUdPlan'){
