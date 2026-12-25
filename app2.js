@@ -2337,7 +2337,7 @@ function udCreativeActionHtml(){
   return '<div class="card ai-card"><div class="card-head"><h2>腾讯UD投放分析 · 素材创意行动方向（加量执行清单 '+rows.length+' 条）</h2>'+
     '<span class="hint">基于 '+esc(m.range||'')+' 加量执行清单 · 逐条拆解素材批次/版位/定向/落地页 · 麦斯真实成交口径</span>'+
     '<button type="button" class="btn sm" id="copyUdCreativeAction">复制素材创意行动方向</button></div>'+
-    '<div class="table-wrap ud-scroll"><table><thead><tr><th>优先级</th><th>广告名称 / 广告ID / 账户ID</th><th>版位 / 定向 / 素材要素</th><th>消耗</th><th>成交ROI</th><th>加量方式</th><th>素材创意具体行动与观察止损</th></tr></thead><tbody>'+actionRows+'</tbody></table></div>'+
+    '<div class="table-wrap ud-scroll"><table class="ud-action-table"><thead><tr><th>优先级</th><th>广告名称 / 广告ID / 账户ID</th><th>版位 / 定向 / 素材要素</th><th>消耗</th><th>成交ROI</th><th>加量方式</th><th>素材创意具体行动与观察止损</th></tr></thead><tbody>'+actionRows+'</tbody></table></div>'+
     '<div class="ai-list" style="margin-top:12px">'+summary+'</div>'+
     '<div class="note" style="margin-top:12px"><b>素材创意行动方向（按优先级执行，后台可按广告ID直接搜索）</b><ol style="margin:6px 0 0;padding-left:22px">'+steps+'</ol></div></div>';
 }

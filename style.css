@@ -390,6 +390,16 @@ body.locked .app{filter:blur(8px);user-select:none;pointer-events:none}
 /* 直通车关键词板块 */
 .kw-two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
 .kw-scroll,.ud-scroll,.promo-scroll{max-height:520px;overflow:auto}
+/* 腾讯UD投放分析 · 素材创意行动方向表：长文案居中换行，避免右对齐横向拉宽难读 */
+.ud-action-table{width:100%;min-width:1060px;table-layout:auto}
+.ud-action-table th,.ud-action-table td{text-align:center;vertical-align:top;white-space:normal;line-height:1.6}
+.ud-action-table th:first-child,.ud-action-table td:first-child{text-align:center;white-space:nowrap}
+.ud-action-table td:nth-child(2){min-width:210px;max-width:260px;white-space:normal;word-break:break-all}
+.ud-action-table td:nth-child(3){min-width:150px;max-width:190px}
+.ud-action-table td:nth-child(6){min-width:100px;white-space:normal}
+.ud-action-table td:nth-child(7){min-width:400px;max-width:520px;text-align:center;white-space:normal}
+.ud-action-table td:nth-child(7) .muted{text-align:center}
+.ud-action-table thead th{text-align:center;white-space:normal}
 .kw-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .kw-tools .input{flex:1;min-width:220px}
 .tb-global[hidden],.tb-kw[hidden]{display:none!important}
