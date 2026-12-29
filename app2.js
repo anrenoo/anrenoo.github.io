@@ -2068,6 +2068,12 @@ function udPlanText(){
     out.push('','【腾讯UD投放分析 · 素材创意行动方向（加量执行清单 '+actionRows.length+' 条）】');
     actionRows.forEach((r,i)=>out.push((i+1)+'. ['+r.priority+'] '+r.name+'（广告ID '+r.adId+' / 账户 '+r.accountId+'）｜'+r.method+'｜'+r.slot+' × '+r.target+' × 批次 '+r.batch+' × '+r.page+'｜'+r.creativeAction+'｜'+r.watch));
   }
+  const mat=p.material||{}, ms=mat.summary||{};
+  if(mat.top&&mat.top.length){
+    out.push('','【麦斯素材数据汇总（Top'+mat.top.length+' · 区间汇总）】',
+      '素材 '+fmt0(mat.count)+' 条、消耗 ¥'+fmt0(ms.cost)+'（覆盖广告表 '+num(ms.coverage).toFixed(1)+'%）、点击 '+fmt0(ms.clicks)+'、转化 '+fmt0(ms.conv)+'、转化成本 ¥'+fmt0(ms.convCost)+'；'+String(mat.caliber||''));
+    mat.top.slice(0,10).forEach((r,i)=>out.push((i+1)+'. '+r.name+'（ID '+r.id+'）消耗¥'+fmt0(r.cost)+' / CTR '+num(r.ctr).toFixed(2)+'% / 转化 '+fmt0(r.conv)+' / 转化成本 ¥'+fmt0(r.convCost)));
+  }
   out.push('','口径红线：知识库§5.1保本投产比需扣货品成本/物流/佣金/让利/退款摊销，本表缺成本字段，不计算保本线，不臆造利润线。');
   return out.join('\n');
 }
@@ -2078,7 +2084,7 @@ function udPlanHtml(){
   const acts=['加量','加量测试','维持','收缩','关停'];
   const rows=udPlanAction?p.rows.filter(r=>r.action===udPlanAction):p.rows;
   const statHtml=[
-    ['40条有效广告',p.rows.length+' 条'],
+    ['有效广告样本',p.rows.length+' 条'],
     ['样本合计消耗','¥'+fmtW(t.cost)],
     ['样本合计成交','¥'+fmtW(t.gmv)],
     ['真实成交ROI',num(t.roi).toFixed(2)],
@@ -2101,7 +2107,7 @@ function udPlanHtml(){
     '<div class="ai-hero">'+statHtml+'</div>'+
     '<div class="note">口径拉齐：'+esc(rc.note||'')+' 全盘消耗 ¥'+fmtW(rc.costMaiSi)+'、下单 '+fmt0(rc.orders)+'、成交 '+fmt0(rc.deals)+'、成交 ¥'+fmtW(rc.gmv)+'；真实成交ROI '+num(rc.realDealRoi).toFixed(2)+' / 下单ROI '+num(rc.realOrderRoi).toFixed(2)+'，而非后台回传ROI '+num(rc.adqRoi).toFixed(2)+'。</div>'+
     '<div class="hint">样本口径：'+esc(m.sample||'')+'，按真实成交ROI降序；样本合计消耗 ¥'+fmt0(t.cost)+'、成交 ¥'+fmt0(t.gmv)+'、ROI '+num(t.roi).toFixed(2)+'。</div></div>'+
-    '<div class="card"><div class="card-head"><h2>计划调整明细（40 条）</h2><span class="hint">当前显示 '+rows.length+' / '+p.rows.length+' 条 · 按成交ROI降序</span></div>'+
+    '<div class="card"><div class="card-head"><h2>计划调整明细（'+p.rows.length+' 条）</h2><span class="hint">当前显示 '+rows.length+' / '+p.rows.length+' 条 · 按成交ROI降序</span></div>'+
       '<div class="kw-tools"><select id="udPlanActionSel" class="input" onchange="udPlanFilter(this.value)">'+filterOpts+'</select></div>'+
       '<div class="table-wrap ud-scroll"><table><thead><tr><th>广告名称</th><th>消耗</th><th>转化数</th><th>下单量</th><th>成交量</th><th>成交金额</th><th>成交ROI</th><th>下单ROI</th><th>调整建议</th><th>理由</th></tr></thead><tbody>'+planRows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>加量执行清单（含广告ID，后台可直接搜索）</h2><span class="hint">共 '+(p.scaleUp||[]).length+' 条高ROI广告 · 阶梯加量，不翻倍</span></div>'+
@@ -2194,7 +2200,7 @@ function udCreativeAdvice(){
     gap:'信息流 CTR 不套搜索 CTR 参考线；缺成本字段不计算保本投产比'});
   out.push({level:'P2',cat:'口径红线',
     title:'素材效果以麦斯真实成交为唯一归因，不臆造保本投产比',
-    evidence:'腾讯广告后台回传仅约 37% 下单、42% 成交；样本为消耗≥1000 元且转化≥5 的有效广告，覆盖 40 条，不代表账户全部素材。',
+    evidence:'腾讯广告后台回传仅约 '+num((udPlanData().reconciliation||{}).callbackOrderRate||37)+'% 下单、'+num((udPlanData().reconciliation||{}).callbackDealRate||42)+'% 成交；样本为消耗≥1000 元且转化≥5 的有效广告，覆盖 '+udCreativeRows().length+' 条，不代表账户全部素材。',
     basis:'知识库 §5.1 保本投产比 = 1 ÷ 可支配推广费率（需扣货品成本、物流、佣金、让利、退款摊销）；§8.3 每日核对消耗/产出/ROI。',
     action:'素材加减量一律按麦斯真实成交 ROI 与下单 ROI 判断，不用后台回传 ROI；补齐成本与退款分摊后再设素材利润线。',
     gap:'缺可支配推广费率/成本字段，禁止臆造保本投产比'});
@@ -2295,14 +2301,14 @@ function udCreativeActionAdvice(){
   if(main){
     out.push({level:'P1',cat:'主力素材命名与轮换',
       title:'主力广告「'+main.name+'」补素材批次命名并建轮换池',
-      evidence:'「'+main.name+'」（广告ID '+main.adId+' / 账户 '+main.accountId+'）消耗 ¥'+fmt0(main.cost)+'、占 8 条加量清单消耗主要份额、真实成交ROI '+num(main.roi).toFixed(2)+'，名称未标注素材批次，无法做批次级归因。',
+      evidence:'「'+main.name+'」（广告ID '+main.adId+' / 账户 '+main.accountId+'）消耗 ¥'+fmt0(main.cost)+'、占 '+rows.length+' 条加量清单消耗主要份额、真实成交ROI '+num(main.roi).toFixed(2)+'，名称未标注素材批次，无法做批次级归因。',
       basis:'知识库 §5.6 边际投产衰减即停止加预算、§8.3 每日核对消耗/产出/ROI；素材疲劳需按批次轮换而非整计划重开。',
       action:'在腾讯广告后台为该主力广告补统一命名（版位-定向-素材批次-落地页），同时备 2~3 套同卖点新切片做 A/B 轮换；日预算阶梯 +20%~30%，不一次改素材+出价+定向，T+1 真实成交 ROI <1.8 回退上一档。',
       gap:''});
   }
   out.push({level:'P2',cat:'素材创意口径红线',
     title:'素材行动只认麦斯真实成交 ROI，不翻倍、不同时改三要素',
-    evidence:'加量清单 8 条合计消耗 ¥'+fmt0(rows.reduce((a,r)=>a+num(r.cost),0))+'、加权真实成交ROI '+(rows.reduce((a,r)=>a+num(r.cost),0)?(rows.reduce((a,r)=>a+num(r.gmv),0)/rows.reduce((a,r)=>a+num(r.cost),0)).toFixed(2):'0.00')+'；腾讯广告后台回传仅约 37% 下单、42% 成交。',
+    evidence:'加量清单 '+rows.length+' 条合计消耗 ¥'+fmt0(rows.reduce((a,r)=>a+num(r.cost),0))+'、加权真实成交ROI '+(rows.reduce((a,r)=>a+num(r.cost),0)?(rows.reduce((a,r)=>a+num(r.gmv),0)/rows.reduce((a,r)=>a+num(r.cost),0)).toFixed(2):'0.00')+'；腾讯广告后台回传仅约 37% 下单、42% 成交。',
     basis:'知识库 §5.1 保本投产比 = 1 ÷ 可支配推广费率（需扣货品成本、物流、佣金、让利、退款摊销）；加量三铁律：阶梯加别翻倍、盯麦斯 T+1 真实成交 ROI、小预算先加到 3000~5000 验证。',
     action:'所有素材加量/复制/换批次均按麦斯真实成交 ROI 判断；单次预算调整 ≤+30%（不超过 +50%），同一轮不同时改素材、出价与落地页；补齐成本与退款摊销后再设素材利润线。',
     gap:'缺可支配推广费率/成本字段，禁止臆造保本投产比'});
@@ -2346,10 +2352,236 @@ function udCreativeActionHtml(){
     '<div class="ai-list" style="margin-top:12px">'+summary+'</div>'+
     '<div class="note" style="margin-top:12px"><b>素材创意行动方向（按优先级执行，后台可按广告ID直接搜索）</b><ol style="margin:6px 0 0;padding-left:22px">'+steps+'</ol></div></div>';
 }
+/* ===== 腾讯营销（原腾讯广告）API · 折前消耗/曝光/点击/目标转化 + 当日广告/创意明细 ===== */
+let txAdSearch='', txCrSearch='';
+function txData(){ return D.tencentads||{}; }
+function txSelectedDates(){
+  const all=(txData().daily||[]).map(x=>x.date).filter(Boolean);
+  if(!all.length) return [];
+  const f=all.filter(d=>d>=(rangeStart||all[0])&&d<=(rangeEnd||all[all.length-1]));
+  return f.length?f:[all[all.length-1]];
+}
+function txPeriod(){
+  const ds=txSelectedDates(), all=txData().daily||[];
+  const sel=all.filter(r=>ds.indexOf(r.date)>=0);
+  const cost=sel.reduce((a,r)=>a+num(r.cost),0), imp=sel.reduce((a,r)=>a+num(r.imp),0);
+  const clicks=sel.reduce((a,r)=>a+num(r.clicks),0), conv=sel.reduce((a,r)=>a+num(r.conv),0);
+  return {dates:ds,rows:sel,cost:cost,imp:imp,clicks:clicks,conv:conv,
+    ctr:imp?clicks/imp*100:0,cvr:clicks?conv/clicks*100:0,
+    cpm:imp?cost/imp*1000:0,convCost:conv?cost/conv:0};
+}
+function txAdvice(){
+  const tx=txData(), s=tx.summary||{}, daily=tx.daily||[], ads=tx.adgroups||[], crs=tx.creatives||[];
+  const cur=daily[daily.length-1]||{}, prev=daily[daily.length-2]||{};
+  const convDod=num(prev.conv)?(num(cur.conv)/num(prev.conv)-1)*100:0;
+  const costDod=num(prev.cost)?(num(cur.cost)/num(prev.cost)-1)*100:0;
+  const convCostDod=num(prev.convCost)?(num(cur.convCost)/num(prev.convCost)-1)*100:0;
+  const top=ads[0]||{}, topShare=num(s.lastCost)?num(top.cost)/num(s.lastCost)*100:0;
+  const zero=crs.filter(c=>num(c.cost)>=100&&num(c.conv)===0);
+  const zeroCost=zero.reduce((a,c)=>a+num(c.cost),0);
+  const good=crs.filter(c=>num(c.cost)>=100&&num(c.conv)>=2&&num(c.convCost)<=200)
+    .sort((a,b)=>num(b.conv)-num(a.conv)||num(a.convCost)-num(b.convCost));
+  const out=[];
+  if(Math.abs(convDod)>=20||Math.abs(convCostDod)>=20){
+    const day=cur.date||'最新日';
+    out.push({level:'P0',cat:'转化效率异常（§8.1 跌超20%先报主管）',
+      title:day+'目标转化'+fmt0(cur.conv)+'（环比'+(convDod>=0?'+':'')+convDod.toFixed(1)+'%）、单转化成本¥'+fmt0(cur.convCost)+'（'+(convCostDod>=0?'+':'')+convCostDod.toFixed(1)+'%）',
+      evidence:'折前消耗¥'+fmt0(cur.cost)+'（'+(costDod>=0?'+':'')+costDod.toFixed(1)+'%）、曝光'+fmt0(cur.imp)+'、点击'+fmt0(cur.clicks)+'、CTR '+num(cur.ctr).toFixed(2)+'%；前一日目标转化'+fmt0(prev.conv)+'、成本¥'+fmt0(prev.convCost)+'。转化量下滑而消耗微增，流量效率明显走弱。',
+      basis:'《天猫运营SOP知识库》§8.1 核心指标跌超20%先报主管并查因；§8.3 每日核对消耗/产出/ROI；信息流CTR不套搜索CTR参考线。',
+      action:'当日先向主管报备转化成本抬升；暂停下方零转化创意中的高消耗条目，检查腾讯广告回传事件与落地页承接；主力广告不直接关停，避免打断oCPX学习，T+1看目标转化成本是否回落至¥360以内。'});
+  }
+  if(top.name){
+    out.push({level:'P0',cat:'主力广告集中度与素材轮换',
+      title:'主力「'+top.name+'」占当日消耗'+topShare.toFixed(1)+'%，CTR '+num(top.ctr).toFixed(2)+'%低于全账户'+num(s.lastCtr).toFixed(2)+'%',
+      evidence:'广告ID '+top.adgroupId+' / 账户 '+top.accountId+'，消耗¥'+fmt0(top.cost)+'、目标转化'+fmt0(top.conv)+'、单转化成本¥'+fmt0(top.convCost)+'；全账户当日CTR '+num(s.lastCtr).toFixed(2)+'%。',
+      basis:'知识库 §5.6 预算阶梯+30%/单次≤+50%、边际投产衰减即停止加预算；§8.3 每日核对。',
+      action:'主力日预算不翻倍，维持当前档位；补2~3套同卖点新切片做A/B轮换，创意CTR与转化成本连续2天不改善则降档20%，不一次改素材+出价+定向。'});
+  }
+  if(zero.length){
+    const worst=zero[0]||{};
+    out.push({level:'P1',cat:'零转化创意止损（创意级）',
+      title:'当日'+zero.length+'条消耗≥¥100的创意目标转化为0，合计¥'+fmt0(zeroCost)+'（占当日'+(num(s.lastCost)?(zeroCost/num(s.lastCost)*100).toFixed(1):'0')+'%）',
+      evidence:'最高消耗零转化创意「'+worst.name+'」¥'+fmt0(worst.cost)+'、CTR '+num(worst.ctr).toFixed(2)+'%；其余见创意明细表。',
+      basis:'知识库 §8.3 每日核对消耗/产出/ROI；先止损无效创意，不直接关停整条广告以免丢失跑量结构。',
+      action:'暂停零转化且消耗≥¥100的创意，保留广告主体与定向；同版位补入下方高效素材模板，T+1观察目标转化成本。'});
+  }
+  if(good.length){
+    const g=good[0];
+    out.push({level:'P1',cat:'高效素材复制与加量模板',
+      title:'高效创意「'+g.name+'」目标转化'+fmt0(g.conv)+'、成本¥'+fmt0(g.convCost)+'、CTR '+num(g.ctr).toFixed(2)+'%，可复制扩量',
+      evidence:'消耗¥'+fmt0(g.cost)+'、账户 '+g.accountId+' / 广告 '+g.adgroupId+'；'+(good.length>1?'另有'+Math.min(good.length-1,3)+'条同类高效创意达标。':'为本日唯一达标高效创意。'),
+      basis:'知识库 §5.6 阶梯加预算、单次≤+50%；§5.3 四大工具预算结构用于控总量。',
+      action:'按+20%~30%阶梯提高所属广告预算，并复制1~2条仅替换素材批次/切片的平行创意，不一次翻倍；T+1真实成交ROI与转化成本同时复核。'});
+  }
+  out.push({level:'P2',cat:'口径红线（不可混用）',
+    title:'腾讯营销API为折前消耗+oCPX目标转化，与飞书UDS折后口径、麦斯真实成交口径三套并存',
+    evidence:'API当日折前消耗¥'+fmt0(s.lastCost)+'、目标转化'+fmt0(s.lastConv)+'；飞书UDS同日折后消耗¥'+fmt0((D.ud&&D.ud.daily||[]).filter(r=>r.date===cur.date).reduce((a,r)=>a+num(r.cost),0))+'、成交订单'+fmt0((D.ud&&D.ud.daily||[]).filter(r=>r.date===cur.date).reduce((a,r)=>a+num(r.orders),0))+'；两者消耗接近但口径不同，目标转化非订单。',
+    basis:'知识库 §5.1 保本投产比=1÷可支配推广费率需扣货品成本/物流/佣金/让利/退款摊销；腾讯广告后台仅回传约37%下单、42%成交。',
+    action:'以API监控前端消耗/曝光/点击/CTR/目标转化成本，以麦斯真实成交判断放量或关停；不得把目标转化当真实订单、不得用API转化成本算保本线、不得混用折前与折后口径。'});
+  return out;
+}
+function txAdBody(q){
+  const rows=txData().adgroups||[], k=String(q||'').trim().toLowerCase();
+  const f=k?rows.filter(r=>String(r.name||'').toLowerCase().indexOf(k)>=0||String(r.adgroupId||'').indexOf(k)>=0):rows;
+  if(!f.length) return '<tr><td colspan="9" class="muted" style="text-align:center">无匹配广告</td></tr>';
+  return f.map(r=>'<tr><td>'+esc(r.adgroupId)+'</td><td style="text-align:left;min-width:240px">'+esc(r.name)+'</td>'+
+    '<td>'+esc(r.status)+'</td><td>¥'+fmt0(r.cost)+'</td><td>'+fmt0(r.imp)+'</td><td>'+fmt0(r.clicks)+'</td>'+
+    '<td>'+num(r.ctr).toFixed(2)+'%</td><td>'+fmt0(r.conv)+'</td><td>'+(num(r.conv)?'¥'+fmt0(r.convCost):'—')+'</td></tr>').join('');
+}
+function txAdUpdate(){ const tb=$('#txAdBody'); if(tb) tb.innerHTML=txAdBody(txAdSearch); const c=$('#txAdCount'); if(c)c.textContent=String((txData().adgroups||[]).length); }
+function txCrBody(q){
+  const rows=txData().creatives||[], k=String(q||'').trim().toLowerCase();
+  const f=k?rows.filter(r=>String(r.name||'').toLowerCase().indexOf(k)>=0||String(r.adgroupName||'').toLowerCase().indexOf(k)>=0||String(r.creativeId||'').indexOf(k)>=0):rows;
+  if(!f.length) return '<tr><td colspan="9" class="muted" style="text-align:center">无匹配创意</td></tr>';
+  return f.map(r=>'<tr><td>'+esc(r.creativeId)+'</td><td style="text-align:left;min-width:260px">'+esc(r.name)+'</td>'+
+    '<td style="text-align:left;min-width:180px">'+esc(r.adgroupName)+'</td><td>¥'+fmt0(r.cost)+'</td>'+
+    '<td>'+fmt0(r.imp)+'</td><td>'+fmt0(r.clicks)+'</td><td>'+num(r.ctr).toFixed(2)+'%</td>'+
+    '<td>'+fmt0(r.conv)+'</td><td>'+(num(r.conv)?'¥'+fmt0(r.convCost):'—')+'</td></tr>').join('');
+}
+function txCrUpdate(){ const tb=$('#txCrBody'); if(tb) tb.innerHTML=txCrBody(txCrSearch); const c=$('#txCrCount'); if(c)c.textContent=String((txData().creatives||[]).length); }
+function txHtml(){
+  const tx=txData(), meta=tx.meta||{}, s=tx.summary||{}, per=txPeriod(), advice=txAdvice();
+  if(!(tx.daily||[]).length) return '';
+  const cur=tx.daily[tx.daily.length-1]||{}, prev=tx.daily[tx.daily.length-2]||{};
+  const convDod=num(prev.conv)?(num(cur.conv)/num(prev.conv)-1)*100:0;
+  const stats=[
+    ['最新日折前消耗','¥'+fmtW(s.lastCost)+' ('+(num(s.costDod)>=0?'+':'')+num(s.costDod).toFixed(1)+'%)'],
+    ['曝光量',fmt0(s.lastImp)],
+    ['点击 / CTR',fmt0(s.lastClicks)+' / '+num(s.lastCtr).toFixed(2)+'%'],
+    ['目标转化量',fmt0(s.lastConv)+' ('+(convDod>=0?'+':'')+convDod.toFixed(1)+'%)'],
+    ['单转化成本','¥'+fmt0(s.lastConvCost)],
+    ['CPM','¥'+num(s.lastCpm).toFixed(2)],
+    ['12月累计折前消耗','¥'+fmtW(s.cost)+' / '+s.days+'天'],
+    ['所选范围折前消耗','¥'+fmtW(per.cost)+' · 目标转化'+fmt0(per.conv)]
+  ];
+  const dailyRows=per.rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td>¥'+fmt0(r.cost)+'</td><td>'+fmt0(r.imp)+'</td><td>'+fmt0(r.clicks)+'</td>'+
+    '<td>'+num(r.ctr).toFixed(2)+'%</td><td>'+fmt0(r.conv)+'</td><td>'+(num(r.conv)?'¥'+fmt0(r.convCost):'—')+'</td>'+
+    '<td>¥'+num(r.cpm).toFixed(2)+'</td><td>'+num(r.cvr).toFixed(2)+'%</td></tr>').join('')||
+    '<tr><td colspan="9" class="muted" style="text-align:center">所选范围无数据</td></tr>';
+  const adviceHtml=advice.map(a=>'<div class="ai-item '+esc(a.level)+'"><div class="ai-head"><span class="ai-tag '+esc(a.level)+'">'+esc(a.level)+'</span>'+
+    '<span class="sop-cat">'+esc(a.cat)+'</span><b>'+esc(a.title)+'</b></div>'+
+    '<div class="ai-evidence"><b>证据</b>'+esc(a.evidence)+'</div>'+
+    '<div class="ai-basis"><b>知识库依据</b>'+esc(a.basis)+'</div>'+
+    '<div class="ai-action"><b>执行动作</b>'+esc(a.action)+'</div></div>').join('');
+  return '<div class="card"><div class="card-head"><h2>腾讯营销 API · 12月逐日与广告/创意明细</h2>'+
+    '<span class="hint">'+esc(meta.source||'腾讯营销 API')+' · 截至 '+esc(cur.date||meta.cap||'')+' · 折前消耗口径 · 广告/创意为'+esc(meta.detailDate||cur.date||'')+'当日快照</span>'+
+    '<button type="button" class="btn sm" id="copyTencentads">复制腾讯营销API策略简报</button></div>'+
+    '<div class="ai-hero">'+stats.map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div>'+
+    '<div class="hint">口径：'+esc(meta.costCaliber||'')+'；'+esc(meta.convCaliber||'')+'。覆盖 '+esc(meta.accountIds?meta.accountIds.length:8)+' 个广告主账户，逐日汇总跟随顶部时间条联动，广告/创意明细按'+esc(meta.detailDate||cur.date||'')+'当日展示。</div></div>'+
+    '<div class="card"><div class="card-head"><h2>腾讯营销 · 12月逐日前端表现</h2><span class="hint">'+esc(per.dates[0]||'—')+' ~ '+esc(per.dates[per.dates.length-1]||'—')+' · 共 '+per.rows.length+' 天 · 折前消耗/曝光/点击/oCPX目标转化</span></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>日期</th><th>折前消耗</th><th>曝光</th><th>点击</th><th>CTR</th><th>目标转化量</th><th>单转化成本</th><th>CPM</th><th>转化率</th></tr></thead><tbody>'+dailyRows+'</tbody></table></div></div>'+
+    '<div class="card ai-card"><div class="card-head"><h2>腾讯营销 API · 知识库策略建议</h2><span class="hint">按转化成本/主力集中度/零转化创意自动归因 · 共 '+advice.length+' 条</span></div><div class="ai-list">'+adviceHtml+'</div></div>'+
+    '<div class="card"><div class="card-head"><h2>腾讯营销 · 当日广告明细（'+esc(meta.detailDate||cur.date||'')+'）</h2><span class="hint">有效投放 <b id="txAdCount">'+((tx.adgroups||[]).length)+'</b> 条 · 按折前消耗降序 · 后台可用广告ID定位</span></div>'+
+      '<div class="kw-tools"><input type="search" id="txAdSearch" class="input" autocomplete="off" placeholder="搜索广告名称 / 广告ID" value="'+esc(txAdSearch)+'"></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>广告ID</th><th>广告名称</th><th>状态</th><th>折前消耗</th><th>曝光</th><th>点击</th><th>CTR</th><th>目标转化</th><th>单转化成本</th></tr></thead><tbody id="txAdBody">'+txAdBody(txAdSearch)+'</tbody></table></div></div>'+
+    '<div class="card"><div class="card-head"><h2>腾讯营销 · 当日素材创意明细（'+esc(meta.detailDate||cur.date||'')+'）</h2><span class="hint">消耗≥¥'+esc(meta.creativeMinCost||10)+' 共 <b id="txCrCount">'+((tx.creatives||[]).length)+'</b> 条 · API真实创意名称与创意ID · 按消耗降序</span></div>'+
+      '<div class="kw-tools"><input type="search" id="txCrSearch" class="input" autocomplete="off" placeholder="搜索创意名称 / 广告名称 / 创意ID" value="'+esc(txCrSearch)+'"></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>创意ID</th><th>创意名称</th><th>所属广告</th><th>折前消耗</th><th>曝光</th><th>点击</th><th>CTR</th><th>目标转化</th><th>单转化成本</th></tr></thead><tbody id="txCrBody">'+txCrBody(txCrSearch)+'</tbody></table></div></div>';
+}
+function txText(){
+  const tx=txData(), s=tx.summary||{}, cur=(tx.daily||[]).slice(-1)[0]||{}, advice=txAdvice();
+  return ['腾讯营销（原腾讯广告）API 策略简报 · 截至 '+(cur.date||s.lastDate||''),
+    '最新日折前消耗 ¥'+fmt0(s.lastCost)+'（环比 '+(num(s.costDod)>=0?'+':'')+num(s.costDod).toFixed(1)+'%）、曝光 '+fmt0(s.lastImp)+'、点击 '+fmt0(s.lastClicks)+'、CTR '+num(s.lastCtr).toFixed(2)+'%',
+    '最新日目标转化 '+fmt0(s.lastConv)+'、单转化成本 ¥'+fmt0(s.lastConvCost)+'、CPM ¥'+num(s.lastCpm).toFixed(2),
+    '12月累计折前消耗 ¥'+fmt0(s.cost)+' / '+s.days+'天、目标转化 '+fmt0(s.conv)+'、单转化成本 ¥'+fmt0(s.convCost),
+    '',...advice.map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+a.title+'\n证据：'+a.evidence+'\n知识库依据：'+a.basis+'\n执行动作：'+a.action)
+  ].join('\n');
+}
+/* ===== 麦斯素材数据汇总（12/01~12/28 区间汇总，前端点击/转化效率参考） ===== */
+let udMatSearch='';
+function udMaterialRows(q){
+  const m=(udPlanData().material||{}), rows=m.top||[], k=String(q||'').trim().toLowerCase();
+  return k?rows.filter(r=>String(r.name||'').toLowerCase().indexOf(k)>=0||String(r.id||'').indexOf(k)>=0):rows;
+}
+function udMaterialBody(q){
+  const f=udMaterialRows(q);
+  if(!f.length) return '<tr><td colspan="9" class="muted" style="text-align:center">无匹配素材</td></tr>';
+  return f.map(r=>'<tr><td>'+esc(r.id)+'</td><td style="text-align:left;min-width:280px">'+esc(r.name)+'</td>'+
+    '<td>¥'+fmt0(r.cost)+'</td><td>'+fmt0(r.imp)+'</td><td>'+fmt0(r.clicks)+'</td>'+
+    '<td>'+num(r.ctr).toFixed(2)+'%</td><td>'+fmt0(r.conv)+'</td><td>'+num(r.cvr).toFixed(2)+'%</td>'+
+    '<td>'+(num(r.conv)?'¥'+fmt0(r.convCost):'—')+'</td></tr>').join('');
+}
+function udMaterialUpdate(){ const tb=$('#udMatBody'); if(tb) tb.innerHTML=udMaterialBody(udMatSearch); }
+function udMaterialHtml(){
+  const m=(udPlanData().material||{}), s=m.summary||{}, meta=udPlanData().meta||{};
+  if(!(m.top||[]).length) return '';
+  const stats=[
+    ['素材条数',fmt0(m.count)],
+    ['素材合计消耗','¥'+fmtW(s.cost)+'（覆盖广告表'+num(s.coverage).toFixed(1)+'%）'],
+    ['曝光 / 点击',fmt0(s.imp)+' / '+fmt0(s.clicks)],
+    ['CTR / 转化率',num(s.ctr).toFixed(2)+'% / '+num(s.cvr).toFixed(2)+'%'],
+    ['转化数 / 转化成本',fmt0(s.conv)+' / ¥'+fmt0(s.convCost)],
+    ['CPM / CPC','¥'+num(s.cpm).toFixed(2)+' / ¥'+num(s.cpc).toFixed(2)]
+  ].map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('');
+  return '<div class="card"><div class="card-head"><h2>麦斯素材数据汇总 · Top'+m.top.length+'（'+esc(meta.range||'')+'）</h2>'+
+    '<span class="hint">麦斯真实导出 · 区间汇总粒度 · '+esc(meta.source||'')+' · 点击/转化效率参考</span></div>'+
+    '<div class="ai-hero">'+stats+'</div>'+
+    '<div class="hint">'+esc(m.caliber||'')+'</div>'+
+    '<div class="kw-tools"><input type="search" id="udMatSearch" class="input" autocomplete="off" placeholder="搜索素材名称 / 素材ID" value="'+esc(udMatSearch)+'"></div>'+
+    '<div class="table-wrap ud-scroll"><table><thead><tr><th>素材ID</th><th>素材名称</th><th>消耗</th><th>曝光</th><th>点击</th><th>CTR</th><th>转化数</th><th>转化率</th><th>转化成本</th></tr></thead><tbody id="udMatBody">'+udMaterialBody(udMatSearch)+'</tbody></table></div></div>';
+}
+/* ===== 小红书多账户效果数据（12/01~12/28 区间汇总快照 · 计划 + 创意 + 账户 + 知识库策略） ===== */
+function xhsData(){ return D.xhs||window.__EHD_XHS__||{}; }
+function xhsText(){
+  const x=xhsData(), t=x.total||{}, m=x.meta||{}, adv=x.advice||[];
+  if(!t.cost) return '';
+  const out=['EHD店铺经营分析 · 小红书多账户效果数据（'+esc(m.range||'')+' · 区间汇总快照）',
+    '消耗 ¥'+fmt0(t.cost)+'、商品订单GMV ¥'+fmt0(t.gmv)+'、商品订单ROI '+num(t.roi).toFixed(2)+'、付款订单 '+fmt0(t.orders)+'、CPA ¥'+fmt0(t.cpa),
+    '曝光 '+fmt0(t.imp)+'、CPM ¥'+num(t.cpm).toFixed(2)+'、导流数 '+fmt0(t.导流量)+'、落地页转化数 '+fmt0(t.落地页转化数)+'、互动率 '+num(t.engageRate).toFixed(2)+'%',
+    '账户 '+(m.accounts||0)+' 个 / 计划 '+(m.plans||0)+' 条 / 创意 '+(m.creatives||0)+' 条；Top10账户消耗占比 '+num(m.top10Share).toFixed(1)+'%，Top5创意占比 '+num(m.top5CreaShare).toFixed(1)+'%',
+    '',...adv.map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+a.title+'\n证据：'+a.evidence+'\n知识库依据：'+a.basis+'\n执行动作：'+a.action+(a.gap?'\n口径缺口：'+a.gap:''))
+  ];
+  out.push('','口径红线：'+String(m.caliber||''));
+  return out.join('\n');
+}
+function xhsHtml(){
+  const x=xhsData(), t=x.total||{}, m=x.meta||{}, adv=x.advice||[];
+  if(!t.cost) return '';
+  const stats=[
+    ['区间消耗','¥'+fmtW(t.cost)],
+    ['商品订单GMV','¥'+fmtW(t.gmv)],
+    ['商品订单ROI',num(t.roi).toFixed(2)],
+    ['付款订单',fmt0(t.orders)],
+    ['付款订单成本 CPA','¥'+fmt0(t.cpa)],
+    ['曝光 / CPM',fmt0(t.imp)+' / ¥'+num(t.cpm).toFixed(2)],
+    ['导流数 / 落地页转化',fmt0(t.导流量)+' / '+fmt0(t.落地页转化数)],
+    ['互动率',num(t.engageRate).toFixed(2)+'%']
+  ];
+  const roiCls=v=>num(v)>=1.2?'down':num(v)<0.85?'up':'';
+  const accRows=(x.accounts||[]).map(r=>'<tr><td style="text-align:left">'+esc(r.name)+'</td><td>'+r.plans+'</td>'+
+    '<td>¥'+fmt0(r.cost)+'</td><td>'+num(r.cost/t.cost*100).toFixed(1)+'%</td><td>¥'+fmt0(r.gmv)+'</td>'+
+    '<td class="'+roiCls(r.roi)+'"><b>'+num(r.roi).toFixed(2)+'</b></td><td>'+fmt0(r.orders)+'</td>'+
+    '<td>'+(r.orders?'¥'+fmt0(r.cpa):'—')+'</td><td>'+fmt0(r.导流量)+'</td></tr>').join('');
+  const planRows=(x.plans||[]).map(r=>'<tr><td style="text-align:left;min-width:220px">'+esc(r.name)+'</td><td>'+esc(r.account)+'</td>'+
+    '<td>¥'+fmt0(r.cost)+'</td><td>¥'+fmt0(r.gmv)+'</td><td class="'+roiCls(r.roi)+'"><b>'+num(r.roi).toFixed(2)+'</b></td>'+
+    '<td>'+fmt0(r.orders)+'</td><td>'+fmt0(r.导流量)+'</td></tr>').join('');
+  const creaRows=(x.creatives||[]).map(r=>'<tr><td style="text-align:left;min-width:280px">'+esc(r.name)+'</td><td>'+esc(r.account)+'</td>'+
+    '<td>¥'+fmt0(r.cost)+'</td><td>¥'+fmt0(r.gmv)+'</td><td class="'+roiCls(r.roi)+'"><b>'+num(r.roi).toFixed(2)+'</b></td>'+
+    '<td>'+fmt0(r.orders)+'</td><td>'+fmt0(r.imp)+'</td><td>'+num(r.engageRate).toFixed(2)+'%</td></tr>').join('');
+  const adviceHtml=adv.map(a=>'<div class="ai-item '+esc(a.level)+'"><div class="ai-head"><span class="ai-tag '+esc(a.level)+'">'+esc(a.level)+'</span>'+
+    '<span class="sop-cat">'+esc(a.cat)+'</span><b>'+esc(a.title)+'</b></div>'+
+    '<div class="ai-evidence"><b>证据</b>'+esc(a.evidence)+'</div>'+
+    '<div class="ai-basis"><b>知识库依据</b>'+esc(a.basis)+'</div>'+
+    '<div class="ai-action"><b>执行动作</b>'+esc(a.action)+'</div>'+
+    (a.gap?'<div class="ai-src">口径缺口：'+esc(a.gap)+'</div>':'')+'</div>').join('');
+  return '<div class="card"><div class="card-head"><h2>小红书效果数据 · '+esc(m.range||'')+'（区间汇总）</h2>'+
+    '<span class="hint">'+esc(m.source||'小红书多账户效果数据报表')+' · '+(m.accounts||0)+' 账户 / '+(m.plans||0)+' 计划 / '+(m.creatives||0)+' 创意 · 静态快照，不随顶部时间条联动</span>'+
+    '<button type="button" class="btn sm" id="copyXhs">复制小红书策略简报</button></div>'+
+    '<div class="ai-hero">'+stats.map(s=>'<div class="ai-stat"><div class="v">'+s[1]+'</div><div class="l">'+s[0]+'</div></div>').join('')+'</div>'+
+    '<div class="hint">口径：'+esc(m.caliber||'')+' 源表文件：'+esc((m.files||{}).plan||'')+' / '+esc((m.files||{}).creative||'')+'；源表「投放范围」原文「'+esc(m.scope||'微博站内')+'」，按用户提供口径归入小红书板块。</div></div>'+
+    '<div class="card"><div class="card-head"><h2>小红书 · 账户级拆解（'+(x.accounts||[]).length+' 个账户）</h2><span class="hint">按消耗降序 · ROI&lt;0.85 标红 / ≥1.2 标绿 · Top10 账户占 '+num(m.top10Share).toFixed(1)+'%</span></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>账户名称</th><th>计划数</th><th>消耗</th><th>占比</th><th>商品订单GMV</th><th>ROI</th><th>付款订单</th><th>CPA</th><th>导流数</th></tr></thead><tbody>'+accRows+'</tbody></table></div></div>'+
+    '<div class="card"><div class="card-head"><h2>小红书 · 计划 Top30</h2><span class="hint">按消耗降序 · 计划表为全盘权威口径 · 与创意表不可相加</span></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>广告计划</th><th>账户</th><th>消耗</th><th>GMV</th><th>ROI</th><th>付款订单</th><th>导流数</th></tr></thead><tbody>'+planRows+'</tbody></table></div></div>'+
+    '<div class="card"><div class="card-head"><h2>小红书 · 创意素材 Top30</h2><span class="hint">按消耗降序 · 视频素材 · Top5 创意占 '+num(m.top5CreaShare).toFixed(1)+'% · 零/尾量创意 '+(m.zeroCreatives||0)+' 条</span></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>图片或视频名称</th><th>账户</th><th>消耗</th><th>GMV</th><th>ROI</th><th>付款订单</th><th>曝光量</th><th>互动率</th></tr></thead><tbody>'+creaRows+'</tbody></table></div></div>'+
+    '<div class="card ai-card"><div class="card-head"><h2>小红书 · 知识库策略建议与执行方向</h2><span class="hint">按《天猫运营SOP知识库》自动归因 · 共 '+adv.length+' 条</span></div><div class="ai-list">'+adviceHtml+'</div></div>';
+}
 function renderUD(){
   const doc=udDoc();
-  udText=doc.text;
-  $('#page-ud').innerHTML=doc.html+udPlanHtml()+udCreativeActionHtml()+udCreativeHtml();
+  const xt=xhsText();
+  udText=doc.text+(xt?'\n\n'+xt:'');
+  $('#page-ud').innerHTML=doc.html+txHtml()+xhsHtml()+udPlanHtml()+udCreativeActionHtml()+udCreativeHtml()+udMaterialHtml();
   udUpdateProducts();
 }
 /* ===== 站内推广分析板块：天猫万相台（阿里妈妈推广）六维报表 + 天猫运营SOP知识库策略（跟随顶部时间条按日/周/月联动） ===== */
@@ -2930,12 +3162,15 @@ function renderData(){
   h+=`<tr><td>实时累计（每日数据·实时）</td><td>${num(rm.records)} 条 / ${num(rm.sections)} 个区块</td><td>${rr||'等待源表填数'}</td></tr>`;
   h+=`<tr><td>直通车关键词</td><td>${num((D.keyword&&D.keyword.meta||{}).rowCount)} 条（默认最新日，各日明细均保留）</td><td>${esc((D.keyword&&D.keyword.meta||{}).source||'直通车关键词数据.xls')} · 工作表：${((D.keyword&&D.keyword.meta||{}).sheets||[]).map(s=>esc(s.label)+' '+fmt0(s.rows)+'词').join(' / ')||'—'}</td></tr>`;
   h+=`<tr><td>站外推广分析（腾讯/抖音/全媒体）</td><td>${num((D.ud&&D.ud.summary||{}).days)} 天 / ${num((D.ud&&D.ud.meta||{}).sheetsActive)} 张有效表</td><td>${esc((D.ud&&D.ud.summary||{}).firstDate||'')} ~ ${esc((D.ud&&D.ud.summary||{}).lastDate||'')}</td></tr>`;
+  h+=`<tr><td>腾讯营销 API（折前消耗 / 广告 / 创意明细）</td><td>${num((D.tencentads&&D.tencentads.summary||{}).days)} 天 / ${num((D.tencentads&&D.tencentads.summary||{}).adgroupCount)} 广告 / ${num((D.tencentads&&D.tencentads.summary||{}).creativeCount)} 创意</td><td>${esc((D.tencentads&&D.tencentads.meta||{}).range||'')}</td></tr>`;
   const up=udPlanData();
-  if(up&&up.rows&&up.rows.length) h+=`<tr><td>腾讯UD推广计划分析（麦斯真实成交口径）</td><td>${up.rows.length} 条计划 / ${(up.scaleUp||[]).length} 条加量清单</td><td>${esc((up.meta||{}).range||'')}</td></tr>`;
+  if(up&&up.rows&&up.rows.length) h+=`<tr><td>腾讯UD推广计划分析（麦斯真实成交口径）</td><td>${up.rows.length} 条计划 / ${(up.scaleUp||[]).length} 条加量清单 / ${num((up.material||{}).count)} 条素材</td><td>${esc((up.meta||{}).range||'')}</td></tr>`;
+  const xs=xhsData(), xm=xs.meta||{};
+  if(xm.accounts) h+=`<tr><td>小红书多账户效果数据（计划 + 创意）</td><td>${xm.accounts} 账户 / ${xm.plans} 计划 / ${xm.creatives} 创意</td><td>${esc(xm.range||'')} · 区间汇总快照，不随顶部时间条联动</td></tr>`;
   const pd=D.promo&&D.promo.dims||{};
   h+=`<tr><td>天猫万相台多维报表（阿里妈妈推广）</td><td>${num((D.promo&&D.promo.meta||{}).rowCount)} 行 / ${num((D.promo&&D.promo.meta||{}).days)} 天 / ${num((D.promo&&D.promo.scenes||[]).length)} 个场景 / 6 个维度</td><td>${esc((((D.promo&&D.promo.meta)||{}).range||[]).join(' ~ '))} · ${esc((D.promo&&D.promo.meta||{}).source||'天猫万相台多维报表')}（计划 ${num((pd.plans||{}).rows&&pd.plans.rows.length)} / 关键词 ${num((pd.keywords||{}).rows&&pd.keywords.rows.length)} / 人群 ${num((pd.crowd||{}).rows&&pd.crowd.rows.length)} / 地域 ${num((pd.region||{}).rows&&pd.region.rows.length)} / 创意 ${num((pd.creatives||{}).rows&&pd.creatives.rows.length)} / 内容 ${num((pd.content||{}).rows&&pd.content.rows.length)}）</td></tr>`;
   h+='</tbody></table></div></div>';
-  h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表 + 金山「直通车关键词数据」+ 天猫万相台（阿里妈妈推广）六维导出报表（计划/关键词/内容/人群/创意/地域）+ 飞书「EHD数据在线表-UDS、UDP、腾讯-2026年」。更新后运行对应 fetch/parse 脚本，再执行 parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
+  h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表 + 金山「直通车关键词数据」+ 天猫万相台（阿里妈妈推广）六维导出报表（计划/关键词/内容/人群/创意/地域）+ 飞书「EHD数据在线表-UDS、UDP、腾讯-2026年」+ 腾讯营销 API / 麦斯真实成交报表 + 小红书多账户效果报表（计划/创意）。更新后运行对应 fetch/parse/gen 脚本，再执行 parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
   h+=`<div class="card"><h3>实时累计导入接口</h3><div class="hint">店铺总览 / 单品分析 / 推流分析三块页面已接入 <b>每日数据（实时）</b> 源表：店铺数据区块进入店铺总览与推流分析，商品区块进入单品分析。列「今日实时」单独展示，历史日期列按所选月份累计；比率/ROI/客单价类指标取最新日值，不求和。</div><div class="hint">源表：<a href="${esc(rm.url||'https://www.kdocs.cn/l/crRry1BQID9K')}" target="_blank" rel="noopener">每日数据（实时）</a> · 工作簿 ID <b>${esc(rm.fileId||'PaUNDNNRKxMKWhXHAaUyxxjS7s7eEhWSr')}</b></div></div>`;
   $('#page-data').innerHTML=h;
 }
@@ -3213,6 +3448,9 @@ function bind(){
     if(e.target.id==='productSearch'){applyProductFilter(e.target.value);return;}
     if(e.target.id==='prodDaySearch'){applyProductFilter(e.target.value,'prodDay');return;}
     if(e.target.id==='promoDimSearch'){promoDimSearch=e.target.value;promoDimUpdateTable();return;}
+    if(e.target.id==='txAdSearch'){txAdSearch=e.target.value;txAdUpdate();return;}
+    if(e.target.id==='txCrSearch'){txCrSearch=e.target.value;txCrUpdate();return;}
+    if(e.target.id==='udMatSearch'){udMatSearch=e.target.value;udMaterialUpdate();return;}
   });
   document.addEventListener('keydown',e=>{
     if((e.target.id==='productSearch'||e.target.id==='prodDaySearch')&&e.key==='Enter'){
@@ -3284,10 +3522,22 @@ function bind(){
       try{navigator.clipboard.writeText(udText).then(()=>toast('已复制站外推广分析策略简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
       return;
     }
+    if(e.target.id==='copyXhs'){
+      const t=xhsText();
+      if(!t){toast('暂无小红书策略简报');return;}
+      try{navigator.clipboard.writeText(t).then(()=>toast('已复制小红书策略简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
+      return;
+    }
     if(e.target.id==='copyUdCreativeAction'){
       const t=udCreativeActionText();
       if(!t){toast('暂无腾讯UD素材创意行动方向');return;}
       try{navigator.clipboard.writeText(t).then(()=>toast('已复制腾讯UD素材创意行动方向'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
+      return;
+    }
+    if(e.target.id==='copyTencentads'){
+      const t=txText();
+      if(!t){toast('暂无腾讯营销API策略简报');return;}
+      try{navigator.clipboard.writeText(t).then(()=>toast('已复制腾讯营销API策略简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
       return;
     }
     if(e.target.id==='copyUdPlan'){
