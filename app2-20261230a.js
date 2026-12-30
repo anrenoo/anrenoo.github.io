@@ -1827,7 +1827,7 @@ function renderKeyword(){
 /* ===== 站外推广分析板块：飞书UDS/UDP/腾讯/全媒体在线表 + 天猫运营SOP知识库策略（跟随顶部时间条按日/周/月联动） ===== */
 function udData(){ return D.ud||{}; }
 function udStatusPill(s){
-  const cls=s==='投放中'||s==='放量中'?'green':s==='已停投'?'red':s==='尾量/小量'||s==='尾量/间歇'||s==='尾量/归因'?'amber':'';
+  const cls=s==='投放中'||s==='放量中'?'green':s==='已停投'?'red':s==='尾量/小量'||s==='尾量/间歇'||s==='尾量/归因'||s==='区间快照'?'amber':'';
   return '<span class="pill '+cls+'">'+esc(s||'—')+'</span>';
 }
 const UD_ADD_KEYS=['cost','gmv','orders','clicks','imp','conv','fav','cart','noLiveGmv','liveGmv','preOrders','preAmt','directGmv','indirectGmv'];
@@ -1997,12 +1997,19 @@ function udDoc(){
       '<td>'+fmt0(r.orders)+'</td><td>'+(num(r.cpa)>0?'¥'+fmt0(r.cpa):'—')+'</td>'+
       '<td>'+fmt0(r.clicks)+'</td><td>'+pct(r.cvr)+'</td></tr>';
   }).join('')||'<tr><td colspan="9" class="muted" style="text-align:center">所选范围无逐日数据</td></tr>';
+  const xhs=xhsData(), xt=xhs.total||{}, xm=xhs.meta||{};
   const channelRows=per.channels.map(c=>'<tr>'+
     '<td>'+esc(c.name)+'</td><td>'+udStatusPill(c.status)+'</td>'+
     '<td>¥'+fmt0(c.cost)+'</td><td>'+pct(c.share)+'</td><td>¥'+fmt0(c.gmv)+'</td>'+
     '<td>'+(num(c.cost)>=1?'<b>'+num(c.roi).toFixed(2)+'</b>':'—')+'</td>'+
     '<td>'+fmt0(c.orders)+'</td><td>¥'+fmt0(c.lastCost)+'</td><td>'+fmt0(c.activeDays)+' / '+dates.length+'</td>'+
-  '</tr>').join('');
+  '</tr>').join('')+(num(xt.cost)>0?'<tr class="ud-xhs-row">'+
+    '<td>小红书</td><td>'+udStatusPill('区间快照')+'</td>'+
+    '<td>¥'+fmt0(xt.cost)+'</td><td title="小红书为独立区间快照，不并入飞书UDS日级合计与占比">—</td>'+
+    '<td>¥'+fmt0(xt.gmv)+'</td><td><b>'+num(xt.roi).toFixed(2)+'</b></td>'+
+    '<td>'+fmt0(xt.orders)+'</td><td>—</td>'+
+    '<td title="'+esc(xm.range||'')+'">区间汇总</td>'+
+  '</tr>':'');
   const monthRows=(ud.months||[]).map(m=>'<tr><td>'+esc(m.month)+(m.partial?'（截至'+esc((meta.cap||'').slice(5))+'）':'')+'</td>'+
     '<td>¥'+fmtW(m.cost)+'</td><td>¥'+fmtW(m.gmv)+'</td><td>'+num(m.roi).toFixed(2)+'</td><td>'+fmt0(m.orders)+'</td></tr>').join('');
   const adviceHtml=per.advice.map(a=>'<div class="ai-item '+esc(a.level)+'"><div class="ai-head"><span class="ai-tag '+esc(a.level)+'">'+esc(a.level)+'</span>'+
@@ -2015,8 +2022,8 @@ function udDoc(){
     ?'<div class="note">⚠ 所选范围无站外推广分析数据，展示最近可用日期 '+esc(dates[0])+'（非所选日期数据）</div>':'';
   const html=noDataNote+'<div class="card"><div class="card-head"><h2>站外推广分析 · '+esc(label)+'</h2><span class="hint">'+esc(meta.source||'EHD数据在线表-UDS、UDP、腾讯-2026年')+' · 按所选日期联动 · '+esc(dates[0]||'—')+' ~ '+esc(dates[dates.length-1]||'—')+'</span><button type="button" class="btn sm" id="copyUd">复制站外推广分析策略简报</button></div>'+
     '<div class="ai-hero">'+stats.map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div>'+
-    '<div class="hint">口径：'+prefix+'ROI = '+prefix+'成交金额 ÷ '+prefix+'花费，按所选周期先汇总再计算，不取日率平均；订单取「总成交量」；全渠道 = 腾讯UDS + 抖音UDS + 全媒体智汇投。源表自 '+esc(meta.cap?addDays(meta.cap,1):'—')+' 起为 0 / #DIV/0! 占位，已截断。源表：<a href="'+esc(meta.url||'https://my.feishu.cn/wiki/TgwdwVhb4iONTMkPMK5cUe56ncb')+'" target="_blank" rel="noopener">飞书站外推广分析在线表</a></div></div>'+
-    '<div class="card"><div class="card-head"><h2>渠道结构</h2><span class="hint">按所选范围拆分 · 识别停投与尾量成交</span></div><div class="table-wrap ud-scroll"><table><thead><tr><th>渠道</th><th>状态</th><th>'+prefix+'消耗</th><th>消耗占比</th><th>'+prefix+'成交</th><th>ROI</th><th>订单</th><th>最新日消耗</th><th>有效投放天数</th></tr></thead><tbody>'+channelRows+'</tbody></table></div></div>'+
+    '<div class="hint">口径：'+prefix+'ROI = '+prefix+'成交金额 ÷ '+prefix+'花费，按所选周期先汇总再计算，不取日率平均；订单取「总成交量」；全渠道 = 腾讯UDS + 抖音UDS + 全媒体智汇投；小红书为独立区间快照，不并入该合计。源表自 '+esc(meta.cap?addDays(meta.cap,1):'—')+' 起为 0 / #DIV/0! 占位，已截断。源表：<a href="'+esc(meta.url||'https://my.feishu.cn/wiki/TgwdwVhb4iONTMkPMK5cUe56ncb')+'" target="_blank" rel="noopener">飞书站外推广分析在线表</a></div></div>'+
+    '<div class="card"><div class="card-head"><h2>渠道结构</h2><span class="hint">按所选范围拆分 · 识别停投与尾量成交 · 小红书为独立区间快照，不并入UDS占比</span></div><div class="table-wrap ud-scroll"><table><thead><tr><th>渠道</th><th>状态</th><th>'+prefix+'消耗</th><th>消耗占比</th><th>'+prefix+'成交</th><th>ROI</th><th>订单</th><th>最新日消耗</th><th>有效投放天数</th></tr></thead><tbody>'+channelRows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>商品 / 投放对象拆分</h2><span class="hint">当前显示 <b id="udProductCount">'+per.products.length+' / '+per.products.length+'</b> 条 · 按'+prefix+'消耗降序</span></div>'+
       '<div class="kw-tools"><input type="search" id="udSearch" class="input" placeholder="搜索商品 / 平台 / 状态" value="'+esc(udSearch)+'"></div>'+
       '<div class="table-wrap ud-scroll"><table><thead><tr><th>商品</th><th>平台</th><th>状态</th><th>'+prefix+'消耗</th><th>占比</th><th>'+prefix+'成交</th><th>ROI</th><th>订单</th><th>CPA</th><th>最新日消耗</th></tr></thead><tbody id="udProductRows">'+udProductBody(per.products)+'</tbody></table></div></div>'+
