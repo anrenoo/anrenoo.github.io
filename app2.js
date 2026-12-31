@@ -1998,6 +1998,7 @@ function udDoc(){
       '<td>'+fmt0(r.clicks)+'</td><td>'+pct(r.cvr)+'</td></tr>';
   }).join('')||'<tr><td colspan="9" class="muted" style="text-align:center">所选范围无逐日数据</td></tr>';
   const xp=xhsPeriod(), xm=(xhsData().meta||{}), xdaily=!!(xhsData().byDate);
+  const wb=weiboData(), wt=wb.total||{}, wm=wb.meta||{};
   const channelRows=per.channels.map(c=>'<tr>'+
     '<td>'+esc(c.name)+'</td><td>'+udStatusPill(c.status)+'</td>'+
     '<td>¥'+fmt0(c.cost)+'</td><td>'+pct(c.share)+'</td><td>¥'+fmt0(c.gmv)+'</td>'+
@@ -2009,6 +2010,12 @@ function udDoc(){
     '<td>¥'+fmt0(xp.gmv)+'</td><td><b>'+num(xp.roi).toFixed(2)+'</b></td>'+
     '<td title="源表无付款订单列">—</td><td>—</td>'+
     '<td title="'+esc(xm.range||'')+'">'+(xdaily?fmt0(xp.dates.length)+' / '+dates.length:'区间汇总')+'</td>'+
+  '</tr>':'')+(num(wt.cost)>0?'<tr class="ud-weibo-row">'+
+    '<td>微博（广告后台）</td><td>'+udStatusPill('区间快照')+'</td>'+
+    '<td>¥'+fmt0(wt.cost)+'</td><td title="微博广告后台为独立口径，不并入飞书UDS日级合计与占比">—</td>'+
+    '<td>¥'+fmt0(wt.gmv)+'</td><td><b>'+num(wt.roi).toFixed(2)+'</b></td>'+
+    '<td>'+fmt0(wt.orders)+'</td><td>—</td>'+
+    '<td title="'+esc(wm.range||'')+'">区间汇总</td>'+
   '</tr>':'');
   const monthRows=(ud.months||[]).map(m=>'<tr><td>'+esc(m.month)+(m.partial?'（截至'+esc((meta.cap||'').slice(5))+'）':'')+'</td>'+
     '<td>¥'+fmtW(m.cost)+'</td><td>¥'+fmtW(m.gmv)+'</td><td>'+num(m.roi).toFixed(2)+'</td><td>'+fmt0(m.orders)+'</td></tr>').join('');
@@ -2022,8 +2029,8 @@ function udDoc(){
     ?'<div class="note">⚠ 所选范围无站外推广分析数据，展示最近可用日期 '+esc(dates[0])+'（非所选日期数据）</div>':'';
   const html=noDataNote+'<div class="card"><div class="card-head"><h2>站外推广分析 · '+esc(label)+'</h2><span class="hint">'+esc(meta.source||'EHD数据在线表-UDS、UDP、腾讯-2026年')+' · 按所选日期联动 · '+esc(dates[0]||'—')+' ~ '+esc(dates[dates.length-1]||'—')+'</span><button type="button" class="btn sm" id="copyUd">复制站外推广分析策略简报</button></div>'+
     '<div class="ai-hero">'+stats.map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div>'+
-    '<div class="hint">口径：'+prefix+'ROI = '+prefix+'成交金额 ÷ '+prefix+'花费，按所选周期先汇总再计算，不取日率平均；订单取「总成交量」；全渠道 = 腾讯UDS + 抖音UDS + 全媒体智汇投；小红书为独立口径（按所选日期联动），不并入该合计。源表自 '+esc(meta.cap?addDays(meta.cap,1):'—')+' 起为 0 / #DIV/0! 占位，已截断。源表：<a href="'+esc(meta.url||'https://my.feishu.cn/wiki/TgwdwVhb4iONTMkPMK5cUe56ncb')+'" target="_blank" rel="noopener">飞书站外推广分析在线表</a></div></div>'+
-    '<div class="card"><div class="card-head"><h2>渠道结构</h2><span class="hint">按所选范围拆分 · 识别停投与尾量成交 · 小红书按所选日期联动，为独立口径不并入UDS占比</span></div><div class="table-wrap ud-scroll"><table><thead><tr><th>渠道</th><th>状态</th><th>'+prefix+'消耗</th><th>消耗占比</th><th>'+prefix+'成交</th><th>ROI</th><th>订单</th><th>最新日消耗</th><th>有效投放天数</th></tr></thead><tbody>'+channelRows+'</tbody></table></div></div>'+
+    '<div class="hint">口径：'+prefix+'ROI = '+prefix+'成交金额 ÷ '+prefix+'花费，按所选周期先汇总再计算，不取日率平均；订单取「总成交量」；全渠道 = 腾讯UDS + 抖音UDS + 全媒体智汇投；小红书（按所选日期联动）与微博广告后台（区间快照）均为独立口径，不并入该合计。源表自 '+esc(meta.cap?addDays(meta.cap,1):'—')+' 起为 0 / #DIV/0! 占位，已截断。源表：<a href="'+esc(meta.url||'https://my.feishu.cn/wiki/TgwdwVhb4iONTMkPMK5cUe56ncb')+'" target="_blank" rel="noopener">飞书站外推广分析在线表</a></div></div>'+
+    '<div class="card"><div class="card-head"><h2>渠道结构</h2><span class="hint">按所选范围拆分 · 识别停投与尾量成交 · 小红书按所选日期联动、微博广告后台为区间快照，均为独立口径不并入UDS占比</span></div><div class="table-wrap ud-scroll"><table><thead><tr><th>渠道</th><th>状态</th><th>'+prefix+'消耗</th><th>消耗占比</th><th>'+prefix+'成交</th><th>ROI</th><th>订单</th><th>最新日消耗</th><th>有效投放天数</th></tr></thead><tbody>'+channelRows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>商品 / 投放对象拆分</h2><span class="hint">当前显示 <b id="udProductCount">'+per.products.length+' / '+per.products.length+'</b> 条 · 按'+prefix+'消耗降序</span></div>'+
       '<div class="kw-tools"><input type="search" id="udSearch" class="input" placeholder="搜索商品 / 平台 / 状态" value="'+esc(udSearch)+'"></div>'+
       '<div class="table-wrap ud-scroll"><table><thead><tr><th>商品</th><th>平台</th><th>状态</th><th>'+prefix+'消耗</th><th>占比</th><th>'+prefix+'成交</th><th>ROI</th><th>订单</th><th>CPA</th><th>最新日消耗</th></tr></thead><tbody id="udProductRows">'+udProductBody(per.products)+'</tbody></table></div></div>'+
@@ -2631,11 +2638,68 @@ function xhsHtml(){
       '<div class="table-wrap ud-scroll"><table><thead><tr><th>主计划商品</th><th>账户</th><th>计划状态</th><th>消费</th><th>整体支付金额</th><th>整体投入产出比</th></tr></thead><tbody>'+qaRows+'</tbody></table></div></div>':'')+
     '<div class="card ai-card"><div class="card-head"><h2>小红书 · 知识库策略建议与执行方向</h2><span class="hint">按《天猫运营SOP知识库》自动归因 · 全周期 '+esc(m.range||'')+' · 共 '+adv.length+' 条</span></div><div class="ai-list">'+adviceHtml+'</div></div>';
 }
+/* ===== 微博广告后台 12 月快照（计划 / 账户 / 素材 · 静态区间汇总，不随顶部时间条联动） ===== */
+function weiboData(){ return D.weibo||window.__EHD_WEIBO__||{}; }
+function weiboText(){
+  const w=weiboData(), t=w.total||{}, m=w.meta||{}, adv=w.advice||[];
+  if(!t.cost) return '';
+  const out=['EHD店铺经营分析 · 微博广告后台策略简报（'+esc(m.range||'')+' · 区间快照）',
+    '消耗 ¥'+fmt0(t.cost)+'、商品订单GMV ¥'+fmt0(t.gmv)+'、商品订单ROI '+num(t.roi).toFixed(2),
+    '付款订单 '+fmt0(t.orders)+'、CPA ¥'+num(t.cpa).toFixed(2)+'、导流量 '+fmt0(t['导流量'])+'、落地页转化 '+fmt0(t['落地页转化数'])+'、落地页转化成本 ¥'+num(t['落地页转化成本']).toFixed(2),
+    '账户 '+(m.accounts||0)+' 个 / 计划 '+(m.plans||0)+' 条 / 素材 '+(m.materials||0)+' 条；Top10账户占 '+num(m.top10Share).toFixed(1)+'%，Top5素材占 '+num(m.top5MatShare).toFixed(1)+'%，素材覆盖消耗 '+num(t.matCostShare).toFixed(1)+'%',
+    '',...adv.map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+a.title+'\n证据：'+a.evidence+'\n知识库依据：'+a.basis+'\n执行动作：'+a.action+(a.gap?'\n口径缺口：'+a.gap:''))
+  ];
+  out.push('','口径红线：'+String(m.caliber||''));
+  return out.join('\n');
+}
+function weiboHtml(){
+  const w=weiboData(), t=w.total||{}, m=w.meta||{}, adv=w.advice||[];
+  if(!t.cost&&!(w.plans||[]).length) return '';
+  const badge=esc(m.range||'')+' · 静态快照，不随顶部时间条联动';
+  const roiCls=v=>num(v)>=1.2?'down':num(v)<0.9?'up':'';
+  const stats=[
+    ['后台消耗','¥'+fmtW(t.cost)],
+    ['商品订单GMV','¥'+fmtW(t.gmv)],
+    ['商品订单ROI',num(t.roi).toFixed(2)],
+    ['付款订单 / CPA',fmt0(t.orders)+' / ¥'+num(t.cpa).toFixed(2)],
+    ['导流量',fmt0(t['导流量'])],
+    ['落地页转化数',fmt0(t['落地页转化数'])],
+    ['落地页转化成本','¥'+fmt0(t['落地页转化成本'])],
+    ['素材覆盖消耗',num(t.matCostShare).toFixed(1)+'%']
+  ];
+  const accRows=(w.accounts||[]).map(r=>'<tr><td style="text-align:left">'+esc(r.name)+'</td><td>'+esc(r.uid||'—')+'</td>'+
+    '<td>¥'+fmt0(r.cost)+'</td><td>'+num(t.cost?r.cost/t.cost*100:0).toFixed(1)+'%</td><td>¥'+fmt0(r.gmv)+'</td>'+
+    '<td class="'+roiCls(r.roi)+'"><b>'+num(r.roi).toFixed(2)+'</b></td></tr>').join('');
+  const planRows=(w.plans||[]).slice(0,30).map(r=>'<tr><td style="text-align:left;min-width:220px">'+esc(r.name)+'</td><td>'+esc(r.account)+'</td>'+
+    '<td>¥'+fmt0(r.cost)+'</td><td>¥'+fmt0(r.gmv)+'</td><td class="'+roiCls(r.roi)+'"><b>'+num(r.roi).toFixed(2)+'</b></td>'+
+    '<td>'+fmt0(r.orders)+'</td><td>¥'+num(r['付款订单成本']).toFixed(2)+'</td><td>'+fmt0(r['导流量'])+'</td></tr>').join('');
+  const matRows=(w.materials||[]).slice(0,30).map(r=>'<tr><td style="text-align:left;min-width:280px">'+esc(r.name||r.id)+'</td><td>'+esc(r.account)+'</td><td>'+esc(r.type||'—')+'</td>'+
+    '<td>¥'+fmt0(r.cost)+'</td><td>¥'+fmt0(r.gmv)+'</td><td class="'+roiCls(r.roi)+'"><b>'+num(r.roi).toFixed(2)+'</b></td>'+
+    '<td>'+fmt0(r.imp)+'</td><td>¥'+num(r.cpm).toFixed(2)+'</td><td>'+num(r['互动率']).toFixed(2)+'%</td></tr>').join('');
+  const adviceHtml=adv.map(a=>'<div class="ai-item '+esc(a.level)+'"><div class="ai-head"><span class="ai-tag '+esc(a.level)+'">'+esc(a.level)+'</span>'+
+    '<span class="sop-cat">'+esc(a.cat||'策略')+'</span><b>'+esc(a.title)+'</b></div>'+
+    '<div class="ai-evidence"><b>证据</b>'+esc(a.evidence)+'</div>'+
+    '<div class="ai-basis"><b>知识库依据</b>'+esc(a.basis)+'</div>'+
+    '<div class="ai-action"><b>执行动作</b>'+esc(a.action)+'</div>'+
+    (a.gap?'<div class="ai-src">口径缺口：'+esc(a.gap)+'</div>':'')+'</div>').join('');
+  return '<div class="card"><div class="card-head"><h2>微博广告后台 · '+badge+'</h2>'+
+    '<span class="hint">'+(m.accounts||0)+' 账户 / '+(m.plans||0)+' 计划 / '+(m.materials||0)+' 素材 · 计划表为权威口径</span>'+
+    '<button type="button" class="btn sm" id="copyWeibo">复制微博策略简报</button></div>'+
+    '<div class="ai-hero">'+stats.map(s=>'<div class="ai-stat"><div class="v">'+s[1]+'</div><div class="l">'+s[0]+'</div></div>').join('')+'</div>'+
+    '<div class="hint">口径：'+esc(m.caliber||'')+' 源表文件：'+esc(((m.files||{}).plan||'微博广告计划数据表'))+' / '+esc(((m.files||{}).account||'微博广告账户数据表'))+' / '+esc(((m.files||{}).material||'微博素材数据表'))+'</div></div>'+
+    '<div class="card"><div class="card-head"><h2>微博 · 账户级拆解（'+(w.accounts||[]).length+' 个账户）</h2><span class="hint">按消耗降序 · ROI&lt;0.9 标红 / ≥1.2 标绿 · Top10账户占 '+num(m.top10Share).toFixed(1)+'%</span></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>账户名称</th><th>账户UID</th><th>消耗</th><th>占比</th><th>商品订单GMV</th><th>商品订单ROI</th></tr></thead><tbody>'+accRows+'</tbody></table></div></div>'+
+    '<div class="card"><div class="card-head"><h2>微博 · 广告计划 Top30</h2><span class="hint">共 '+(m.plans||0)+' 条 · 按消耗降序 · 与账户表合计一致，不可相加</span></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>广告计划</th><th>账户</th><th>消耗</th><th>商品订单GMV</th><th>ROI</th><th>付款订单数</th><th>付款订单成本</th><th>导流数</th></tr></thead><tbody>'+planRows+'</tbody></table></div></div>'+
+    '<div class="card"><div class="card-head"><h2>微博 · 素材 Top30</h2><span class="hint">共 '+(m.materials||0)+' 条 · 按消耗降序 · 子集拆解覆盖 '+num(t.matCostShare).toFixed(1)+'% 消耗，不可与计划表相加 · 零/尾量素材 '+(m.zeroMaterials||0)+' 条</span></div>'+
+      '<div class="table-wrap ud-scroll"><table><thead><tr><th>素材名称</th><th>账户</th><th>类型</th><th>消耗</th><th>商品订单GMV</th><th>ROI</th><th>曝光量</th><th>CPM</th><th>互动率</th></tr></thead><tbody>'+matRows+'</tbody></table></div></div>'+
+    '<div class="card ai-card"><div class="card-head"><h2>微博 · 知识库策略建议与执行方向</h2><span class="hint">按《天猫运营SOP知识库》自动归因 · '+badge+' · 共 '+adv.length+' 条</span></div><div class="ai-list">'+adviceHtml+'</div></div>';
+}
 function renderUD(){
   const doc=udDoc();
-  const xt=xhsText();
-  udText=doc.text+(xt?'\n\n'+xt:'');
-  $('#page-ud').innerHTML=doc.html+txHtml()+xhsHtml()+udPlanHtml()+udCreativeActionHtml()+udCreativeHtml()+udMaterialHtml();
+  const xt=xhsText(), wt=weiboText();
+  udText=doc.text+(xt?'\n\n'+xt:'')+(wt?'\n\n'+wt:'');
+  $('#page-ud').innerHTML=doc.html+txHtml()+xhsHtml()+weiboHtml()+udPlanHtml()+udCreativeActionHtml()+udCreativeHtml()+udMaterialHtml();
   udUpdateProducts();
 }
 /* ===== 站内推广分析板块：天猫万相台（阿里妈妈推广）六维报表 + 天猫运营SOP知识库策略（跟随顶部时间条按日/周/月联动） ===== */
@@ -3221,10 +3285,12 @@ function renderData(){
   if(up&&up.rows&&up.rows.length) h+=`<tr><td>腾讯UD推广计划分析（麦斯真实成交口径）</td><td>${up.rows.length} 条计划 / ${(up.scaleUp||[]).length} 条加量清单 / ${num((up.material||{}).count)} 条素材</td><td>${esc((up.meta||{}).range||'')}</td></tr>`;
   const xs=xhsData(), xm=xs.meta||{};
   if(xm.accounts) h+=`<tr><td>小红书在线分日源表（标准推广计划 + 创意）</td><td>${xm.accounts} 账户 / ${xm.plans} 计划 / ${xm.creatives} 创意</td><td>${esc(xm.range||'')} · ${xm.daily?'按日联动':'静态快照'} · <a href="${esc(xm.url||'')}" target="_blank" rel="noopener">金山在线表</a></td></tr>`;
+  const wm=(weiboData().meta||{});
+  if(wm.accounts) h+=`<tr><td>微博广告后台（计划 / 账户 / 素材）</td><td>${wm.accounts} 账户 / ${wm.plans} 计划 / ${wm.materials} 素材</td><td>${esc(wm.range||'')} · 静态快照 · ${esc((wm.files||{}).plan||'微博广告计划数据表')}</td></tr>`;
   const pd=D.promo&&D.promo.dims||{};
   h+=`<tr><td>天猫万相台多维报表（阿里妈妈推广）</td><td>${num((D.promo&&D.promo.meta||{}).rowCount)} 行 / ${num((D.promo&&D.promo.meta||{}).days)} 天 / ${num((D.promo&&D.promo.scenes||[]).length)} 个场景 / 6 个维度</td><td>${esc((((D.promo&&D.promo.meta)||{}).range||[]).join(' ~ '))} · ${esc((D.promo&&D.promo.meta||{}).source||'天猫万相台多维报表')}（计划 ${num((pd.plans||{}).rows&&pd.plans.rows.length)} / 关键词 ${num((pd.keywords||{}).rows&&pd.keywords.rows.length)} / 人群 ${num((pd.crowd||{}).rows&&pd.crowd.rows.length)} / 地域 ${num((pd.region||{}).rows&&pd.region.rows.length)} / 创意 ${num((pd.creatives||{}).rows&&pd.creatives.rows.length)} / 内容 ${num((pd.content||{}).rows&&pd.content.rows.length)}）</td></tr>`;
   h+='</tbody></table></div></div>';
-  h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表 + 金山「直通车关键词数据」+ 天猫万相台（阿里妈妈推广）六维导出报表（计划/关键词/内容/人群/创意/地域）+ 飞书「EHD数据在线表-UDS、UDP、腾讯-2026年」+ 腾讯营销 API / 麦斯真实成交报表 + 小红书多账户效果报表（计划/创意）。更新后运行对应 fetch/parse/gen 脚本，再执行 parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
+  h+='<div class="card"><h3>数据更新方式</h3><div class="hint">四份日级金山表 + 「每日数据（实时）」源表 + 金山「直通车关键词数据」+ 天猫万相台（阿里妈妈推广）六维导出报表（计划/关键词/内容/人群/创意/地域）+ 飞书「EHD数据在线表-UDS、UDP、腾讯-2026年」+ 腾讯营销 API / 麦斯真实成交报表 + 小红书多账户效果报表（计划/创意）+ 微博广告后台月报（计划/账户/素材）。更新后运行对应 fetch/parse/gen 脚本，再执行 parse2.py 与 gen_datajs.py 即可刷新数据集。</div></div>';
   h+=`<div class="card"><h3>实时累计导入接口</h3><div class="hint">店铺总览 / 单品分析 / 推流分析三块页面已接入 <b>每日数据（实时）</b> 源表：店铺数据区块进入店铺总览与推流分析，商品区块进入单品分析。列「今日实时」单独展示，历史日期列按所选月份累计；比率/ROI/客单价类指标取最新日值，不求和。</div><div class="hint">源表：<a href="${esc(rm.url||'https://www.kdocs.cn/l/crRry1BQID9K')}" target="_blank" rel="noopener">每日数据（实时）</a> · 工作簿 ID <b>${esc(rm.fileId||'PaUNDNNRKxMKWhXHAaUyxxjS7s7eEhWSr')}</b></div></div>`;
   $('#page-data').innerHTML=h;
 }
@@ -3580,6 +3646,12 @@ function bind(){
       const t=xhsText();
       if(!t){toast('暂无小红书策略简报');return;}
       try{navigator.clipboard.writeText(t).then(()=>toast('已复制小红书策略简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
+      return;
+    }
+    if(e.target.id==='copyWeibo'){
+      const t=weiboText();
+      if(!t){toast('暂无微博策略简报');return;}
+      try{navigator.clipboard.writeText(t).then(()=>toast('已复制微博策略简报'),()=>toast('复制失败，请手动选择'));}catch(err){toast('复制失败，请手动选择');}
       return;
     }
     if(e.target.id==='copyUdCreativeAction'){
