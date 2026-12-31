@@ -1999,6 +1999,17 @@ function udDoc(){
   }).join('')||'<tr><td colspan="9" class="muted" style="text-align:center">所选范围无逐日数据</td></tr>';
   const xp=xhsPeriod(), xm=(xhsData().meta||{}), xdaily=!!(xhsData().byDate);
   const wb=weiboData(), wt=wb.total||{}, wm=wb.meta||{};
+  // 跨口径全渠道总汇总：UDS（按所选周期）+ 小红书（按所选周期）+ 微博广告后台（月度快照）
+  const allCost=cur.cost+xp.cost+num(wt.cost);
+  const allGmv=cur.gmv+xp.gmv+num(wt.gmv);
+  const allOrders=cur.orders+num(wt.orders);
+  const allStats=[
+    ['跨口径总消耗','¥'+fmtW(allCost)],
+    ['跨口径总成交','¥'+fmtW(allGmv)],
+    ['综合ROI',allCost>=1?(allGmv/allCost).toFixed(2):'—'],
+    ['合计订单（小红书无订单列）',fmt0(allOrders)],
+    ['三源构成','UDS ¥'+fmtW(cur.cost)+' + 小红书 ¥'+fmtW(xp.cost)+' + 微博 ¥'+fmtW(num(wt.cost))]
+  ];
   const channelRows=per.channels.map(c=>'<tr>'+
     '<td>'+esc(c.name)+'</td><td>'+udStatusPill(c.status)+'</td>'+
     '<td>¥'+fmt0(c.cost)+'</td><td>'+pct(c.share)+'</td><td>¥'+fmt0(c.gmv)+'</td>'+
@@ -2029,8 +2040,10 @@ function udDoc(){
     ?'<div class="note">⚠ 所选范围无站外推广分析数据，展示最近可用日期 '+esc(dates[0])+'（非所选日期数据）</div>':'';
   const html=noDataNote+'<div class="card"><div class="card-head"><h2>站外推广分析 · '+esc(label)+'</h2><span class="hint">'+esc(meta.source||'EHD数据在线表-UDS、UDP、腾讯-2026年')+' · 按所选日期联动 · '+esc(dates[0]||'—')+' ~ '+esc(dates[dates.length-1]||'—')+'</span><button type="button" class="btn sm" id="copyUd">复制站外推广分析策略简报</button></div>'+
     '<div class="ai-hero">'+stats.map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div>'+
-    '<div class="hint">口径：'+prefix+'ROI = '+prefix+'成交金额 ÷ '+prefix+'花费，按所选周期先汇总再计算，不取日率平均；订单取「总成交量」；全渠道 = 腾讯UDS + 抖音UDS + 全媒体智汇投；小红书（按所选日期联动）与微博广告后台（区间快照）均为独立口径，不并入该合计。源表自 '+esc(meta.cap?addDays(meta.cap,1):'—')+' 起为 0 / #DIV/0! 占位，已截断。源表：<a href="'+esc(meta.url||'https://my.feishu.cn/wiki/TgwdwVhb4iONTMkPMK5cUe56ncb')+'" target="_blank" rel="noopener">飞书站外推广分析在线表</a></div></div>'+
-    '<div class="card"><div class="card-head"><h2>渠道结构</h2><span class="hint">按所选范围拆分 · 识别停投与尾量成交 · 小红书按所选日期联动、微博广告后台为区间快照，均为独立口径不并入UDS占比</span></div><div class="table-wrap ud-scroll"><table><thead><tr><th>渠道</th><th>状态</th><th>'+prefix+'消耗</th><th>消耗占比</th><th>'+prefix+'成交</th><th>ROI</th><th>订单</th><th>最新日消耗</th><th>有效投放天数</th></tr></thead><tbody>'+channelRows+'</tbody></table></div></div>'+
+    '<div class="hint">上方 8 项为飞书 UDS 口径：'+prefix+'ROI = '+prefix+'成交金额 ÷ '+prefix+'花费，按所选周期先汇总再计算，不取日率平均；订单取「总成交量」；全渠道 = 腾讯UDS + 抖音UDS + 全媒体智汇投。源表自 '+esc(meta.cap?addDays(meta.cap,1):'—')+' 起为 0 / #DIV/0! 占位，已截断；'+esc(meta.dateAlignNote||'')+' 源表：<a href="'+esc(meta.url||'https://my.feishu.cn/wiki/TgwdwVhb4iONTMkPMK5cUe56ncb')+'" target="_blank" rel="noopener">飞书站外推广分析在线表</a></div>'+
+    '<div class="all-channel-hero"><div class="all-channel-title">跨口径全渠道总汇总（UDS + 小红书 + 微博广告后台 · 仅作全盘总览，不并入各平台内部ROI与渠道占比）</div>'+
+    '<div class="ai-hero">'+allStats.map(x=>'<div class="ai-stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div></div></div>'+
+    '<div class="card"><div class="card-head"><h2>渠道结构</h2><span class="hint">按所选范围拆分 · 腾讯UDS渠道日期已按全渠道汇总校正对齐 · 小红书按所选日期联动、微博广告后台为区间快照，均为独立口径不并入UDS占比</span></div><div class="table-wrap ud-scroll"><table><thead><tr><th>渠道</th><th>状态</th><th>'+prefix+'消耗</th><th>消耗占比</th><th>'+prefix+'成交</th><th>ROI</th><th>订单</th><th>最新日消耗</th><th>有效投放天数</th></tr></thead><tbody>'+channelRows+'</tbody></table></div></div>'+
     '<div class="card"><div class="card-head"><h2>商品 / 投放对象拆分</h2><span class="hint">当前显示 <b id="udProductCount">'+per.products.length+' / '+per.products.length+'</b> 条 · 按'+prefix+'消耗降序</span></div>'+
       '<div class="kw-tools"><input type="search" id="udSearch" class="input" placeholder="搜索商品 / 平台 / 状态" value="'+esc(udSearch)+'"></div>'+
       '<div class="table-wrap ud-scroll"><table><thead><tr><th>商品</th><th>平台</th><th>状态</th><th>'+prefix+'消耗</th><th>占比</th><th>'+prefix+'成交</th><th>ROI</th><th>订单</th><th>CPA</th><th>最新日消耗</th></tr></thead><tbody id="udProductRows">'+udProductBody(per.products)+'</tbody></table></div></div>'+
@@ -2040,7 +2053,8 @@ function udDoc(){
     '<div class="card ai-card"><div class="card-head"><h2>推荐调整策略</h2><span class="hint">《天猫运营SOP知识库》规则自动归因 · 当前范围 '+esc(label)+' · 共 '+per.advice.length+' 条</span></div><div class="ai-list">'+adviceHtml+'</div></div>'+
     '<div class="card"><h3>口径与红线</h3><div class="hint">站外推广分析为站外效果口径，源表缺货品成本、物流包装、平台佣金、优惠让利与退款摊销，<b>不能计算保本投产比</b>，不把账面ROI当利润线；信息流CTR不机械套用搜索CTR参考线。抖音UDS与全媒体智汇投12/9后零消耗仍有成交，属归因尾量，不据此算ROI。退款率(t+1/t+7/t+30)在12月多为空白，放量前须结合店铺退款率核实承接。</div></div>';
   const text=['EHD店铺经营分析 · 站外推广分析策略简报（'+label+'）',
-    ...stats.map(x=>x[0]+'：'+x[1]),'',
+    ...stats.map(x=>x[0]+'：'+x[1]),
+    '【跨口径全渠道总汇总（UDS+小红书+微博，仅作总览）】'+allStats.map(x=>x[0]+'：'+x[1]).join('；'),'',
     ...per.advice.map((a,i)=>(i+1)+'. ['+a.level+'/'+a.cat+'] '+a.title+'\n证据：'+a.evidence+'\n知识库依据：'+a.basis+'\n执行动作：'+a.action+(a.gap?'\n口径缺口：'+a.gap:''))
   ].join('\n');
   return {html,text,advice:per.advice};
